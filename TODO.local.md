@@ -55,7 +55,7 @@
 - **Plan:** full.
 - **Route:** judgment
 
-### FEAT-26 — [BLOCKED: FEAT-22] rules-ui: NameReplacement filterset and REST API
+### FEAT-26 — [BLOCKED: FEAT-24] [BLOCKED: FEAT-22] rules-ui: NameReplacement filterset and REST API
 - **What:** Implement breakdown entry U1 of `docs/plan/name-replacements/rules-ui/plan.md`: `NameReplacementFilterSet` (`sources_text` annotation, `source` filter, `search`), `NameReplacementSerializer`, `NameReplacementViewSet` and its `namereplacements` router entry, exactly as plan.md § Design fixes them, with the API and filterset tests from § Test strategy. plan.md is binding; any departure is recorded under its Deviations section. The plan docs stay in place and are never deleted or archived.
 - **Why:** lets replacement rules be managed over the REST API and gives the UI's list view its filterset.
 - **Files:** `netbox_naming/filtersets.py`, `netbox_naming/api/serializers.py`, `netbox_naming/api/views.py`, `netbox_naming/api/urls.py`, `netbox_naming/tests/test_api.py`, `netbox_naming/tests/test_filtersets.py`.
