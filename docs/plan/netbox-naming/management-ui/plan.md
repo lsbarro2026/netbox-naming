@@ -59,7 +59,10 @@ Filters: `kind`, `target_field`, `counter_scope` (multiple choice); `role_id` / 
 - `NamingConventionForm(PrimaryModelForm)`. Fieldsets:
   - **Convention** — `name`, `kind`, `target_field`, `template`, `description`, `tags`
   - **Applies to** — `role`, `device_type` (`DynamicModelChoiceField`, F2)
-  - **Numbering** — `counter_scope`, `tail_max_length`, with help text saying which kind each applies to
+  - **Numbering** — `counter_scope`, `number_start`, `number_step`, and form-only `number_padding`
+    (rewrites the template's `#` run client-side); shown only when kind is Numbered (FEAT-19)
+  - **Tail** — `tail_max_length`; shown only when kind is Custom tail. The form resets values of a
+    hidden group to their defaults on save
   - **Preview** — non-model `preview_location` (`DynamicModelChoiceField(Location, required=False)`)
     and `preview_tail` (`CharField(required=False)`); never saved
   - plus `owner` and `comments` as `PrimaryModelForm` places them.

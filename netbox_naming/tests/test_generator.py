@@ -86,6 +86,13 @@ class InventoryTest(EngineTestBase):
         self.assertEqual(series.ranges, [(1, 1)])
         self.assertEqual(series.next.value, "ap04")
 
+    def test_next_free_follows_start_and_step(self):
+        convention = self.convention(target_field=ASSET_TAG, number_start=10, number_step=10)
+        self.device(asset_tag="ap10")
+        [series] = inventory(convention, Device.objects.all()).series
+        self.assertEqual(series.next.value, "ap20")
+        self.assertEqual(allocate(convention, self.context())[0].value, series.next.value)
+
     def test_series_split_by_token(self):
         convention = self.convention("{site_slug}-sw##")
         self.device("lon-sw01")

@@ -122,6 +122,19 @@ class CleanTest(ModelTestBase):
     def test_tail_max_length_only_for_tail(self):
         self.assertInvalid(self.make(tail_max_length=8), "tail_max_length")
 
+    def test_start_and_step_only_for_numbered(self):
+        static = {"kind": KindChoices.STATIC, "template": "core"}
+        self.assertInvalid(self.make(**static, number_start=5), "number_start")
+        self.assertInvalid(self.make(**static, number_step=5), "number_step")
+
+    def test_start_must_fit_the_run(self):
+        self.make(number_start=99).full_clean()
+        self.assertInvalid(self.make(number_start=100), "number_start")
+
+    def test_start_and_step_at_least_one(self):
+        self.assertInvalid(self.make(number_start=0), "number_start")
+        self.assertInvalid(self.make(number_step=0), "number_step")
+
 
 class ConstraintTest(ModelTestBase):
     def test_check_constraint_needs_role_or_device_type(self):
@@ -154,6 +167,7 @@ class ConstraintTest(ModelTestBase):
         convention = self.make()
         self.assertEqual(convention.counter_scope, CounterScopeChoices.GLOBAL)
         self.assertIsNone(convention.tail_max_length)
+        self.assertEqual((convention.number_start, convention.number_step), (1, 1))
 
 
 class ProtectTest(ModelTestBase):

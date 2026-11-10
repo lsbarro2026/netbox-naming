@@ -19,7 +19,7 @@ class NamingConventionSerializer(PrimaryModelSerializer):
         model = NamingConvention
         fields = [
             "id", "url", "display_url", "display", "name", "kind", "target_field", "template", "role",
-            "device_type", "counter_scope", "tail_max_length", "description", "owner", "comments", "tags",
+            "device_type", "counter_scope", "number_start", "number_step", "tail_max_length", "description", "owner", "comments", "tags",
             "custom_fields", "created", "last_updated",
         ]  # fmt: skip
         brief_fields = ("id", "url", "display", "name", "description")

@@ -45,7 +45,15 @@ class NamingConventionFilterSet(PrimaryModelFilterSet):
 
     class Meta:
         model = NamingConvention
-        fields = ("id", "name", "template", "tail_max_length", "description")
+        fields = (
+            "id",
+            "name",
+            "template",
+            "number_start",
+            "number_step",
+            "tail_max_length",
+            "description",
+        )
 
     def search(self, queryset, name, value):
         if not value.strip():

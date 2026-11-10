@@ -96,6 +96,11 @@ class TemplatePreviewViewTest(EngineTestBase, TestCase):
             self.values(preview.proposals)[:2], ["access-point-R101-01", "access-point-R101-02"]
         )
 
+    def test_start_and_step_reach_the_preview(self):
+        self.add_permissions(ADD, DEVICE, *PICKERS)
+        preview = self.preview(template="ap###", number_start="100", number_step="10")
+        self.assertEqual(self.values(preview.proposals)[:2], ["ap100", "ap110"])
+
     def test_unknown_token_is_highlighted(self):
         self.add_permissions(ADD, DEVICE, *PICKERS)
         response = self.post(template="ap-{bogus}##")

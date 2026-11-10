@@ -26,3 +26,41 @@
     Refresh preview
   </button>
 </div>
+{# Padding mirrors the template's '#' run; each group shows only for the kind it applies to. #}
+<script>
+  (function () {
+    // The Numbering and Tail fields render after this widget, so wait for them.
+    const setup = function () {
+      const template = document.getElementById("{{ widget.attrs.id }}");
+      const form = template.form;
+      const padding = form.elements.namedItem("number_padding");
+      const kind = form.elements.namedItem("kind");
+      const group = (name) => form.elements.namedItem(name)?.closest(".field-group");
+      if (padding) {
+        padding.addEventListener("input", () => {
+          const width = parseInt(padding.value, 10);
+          if (width >= 1 && width <= {{ widget.max_width }} && /#+/.test(template.value)) {
+            template.value = template.value.replace(/#+/, "#".repeat(width));
+            template.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+        template.addEventListener("input", () => {
+          const run = template.value.match(/#+/);
+          if (run) padding.value = run[0].length;
+        });
+      }
+      if (kind) {
+        const toggle = () => {
+          const numbering = group("number_start");
+          const tail = group("tail_max_length");
+          if (numbering) numbering.hidden = kind.value !== "{{ widget.numbered }}";
+          if (tail) tail.hidden = kind.value !== "{{ widget.tail }}";
+        };
+        kind.addEventListener("change", toggle);
+        toggle();
+      }
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup);
+    else setup();
+  })();
+</script>

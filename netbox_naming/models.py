@@ -1,6 +1,7 @@
 from core.models import ObjectType
 from dcim.models import Device
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 from extras.models import CustomField
@@ -41,6 +42,19 @@ class NamingConvention(PrimaryModel):
         max_length=20,
         choices=CounterScopeChoices,
         default=CounterScopeChoices.GLOBAL,
+        help_text="Only meaningful for numbered conventions",
+    )
+    # blank: an import row or API call that omits them gets the default.
+    number_start = models.PositiveIntegerField(
+        default=1,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Only meaningful for numbered conventions",
+    )
+    number_step = models.PositiveIntegerField(
+        default=1,
+        blank=True,
+        validators=[MinValueValidator(1)],
         help_text="Only meaningful for numbered conventions",
     )
     tail_max_length = models.PositiveSmallIntegerField(
@@ -96,6 +110,10 @@ class NamingConvention(PrimaryModel):
                     "tail_max_length": "A maximum tail length applies only to custom-tail conventions."
                 }
             )
+        if self.kind != KindChoices.NUMBERED:
+            for name in ("number_start", "number_step"):
+                if getattr(self, name) != 1:
+                    raise ValidationError({name: "Applies only to numbered conventions."})
 
     def _check_kind(self, parts):
         runs = sum(isinstance(p, NumberRun) for p in parts)
@@ -104,6 +122,11 @@ class NamingConvention(PrimaryModel):
             if runs != 1:
                 raise ValidationError(
                     {"template": "A numbered convention needs exactly one '#' run in its template."}
+                )
+            width = next(p.width for p in parts if isinstance(p, NumberRun))
+            if self.number_start is not None and self.number_start >= 10**width:
+                raise ValidationError(
+                    {"number_start": f"No {width}-digit number starts at {self.number_start}."}
                 )
         elif self.kind == KindChoices.TAIL:
             if runs or not ends_in_tail:

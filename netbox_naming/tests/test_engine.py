@@ -198,6 +198,40 @@ class NumberedTest(EngineTestBase):
         self.assertNotIn("\x00", _scope_key(NAME, "site", 3, "ap", 2, "-x"))
 
 
+class StartStepTest(EngineTestBase):
+    def test_start(self):
+        convention = self.convention("ap###", number_start=100)
+        self.assertEqual(self.values(allocate(convention, self.context(), 2)), ["ap100", "ap101"])
+
+    def test_step_skips_taken_by_step(self):
+        self.device("ap10")
+        self.device("ap20")
+        convention = self.convention(number_start=10, number_step=10)
+        self.assertEqual(self.values(preview(convention, self.context(), 2)), ["ap30", "ap40"])
+
+    def test_taken_outside_the_scan_skips_by_step(self):
+        self.device("ap10")  # in the site's name domain, but outside the location's counter scan
+        convention = self.convention(
+            number_start=10, number_step=10, counter_scope=CounterScopeChoices.LOCATION
+        )
+        self.assertEqual(self.values(preview(convention, self.context(), 2)), ["ap20", "ap30"])
+
+    def test_changed_start_never_goes_below_the_high_water_mark(self):
+        convention = self.convention("ap###")
+        NamingCounter.objects.create(
+            scope_key=_scope_key(NAME, "global", None, "ap", 3, ""), last_value=57
+        )
+        convention.number_start, convention.number_step = 10, 10
+        self.assertEqual(self.values(allocate(convention, self.context(), 2)), ["ap060", "ap070"])
+        self.assertEqual(NamingCounter.objects.get().last_value, 70)
+
+    def test_step_exhausts_at_the_width(self):
+        convention = self.convention(number_start=90, number_step=5)
+        self.assertEqual(self.values(preview(convention, self.context(), 2)), ["ap90", "ap95"])
+        with self.assertRaises(NumbersExhausted):
+            preview(convention, self.context(), 3)
+
+
 class CollisionTest(EngineTestBase):
     def test_asset_tag_skips_tags_outside_the_counter_scope(self):
         self.device(asset_tag="ap02", site=self.other_site)

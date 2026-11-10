@@ -71,6 +71,7 @@ custom fields and change logging (F2).
 | `role` | `FK dcim.DeviceRole, null, PROTECT` | |
 | `device_type` | `FK dcim.DeviceType, null, PROTECT` | |
 | `counter_scope` | `CharField` choices `global` / `site` / `location`, default `global` | Only meaningful for `numbered` |
+| `number_start`, `number_step` | `PositiveIntegerField(blank)`, default 1, min 1 | Only meaningful for `numbered` (FEAT-19; see "Numbering and counter storage") |
 | `tail_max_length` | `PositiveSmallIntegerField(null)` | Only meaningful for `tail`; null = limited only by the field length |
 
 Constraints: a `CheckConstraint` that `role` or `device_type` is set; a `UniqueConstraint` on
@@ -83,7 +84,9 @@ one convention per target field.
 - a template that references its own target field, or a cycle with the other target field's matching
   convention (`name` ⇄ `asset_tag`);
 - a `{cf_<x>}` token whose custom field doesn't exist on `dcim.Device`;
-- non-null `tail_max_length` on a non-tail convention.
+- non-null `tail_max_length` on a non-tail convention;
+- `number_start` or `number_step` other than 1 on a non-numbered convention, or a `number_start`
+  that doesn't fit the `#`-run (`>= 10**width`).
 
 Counter scope is allowed for either target field: the engine skips candidates that collide in the
 field's uniqueness domain, so a site-scoped `asset_tag` counter can't hand out a duplicate.
@@ -154,7 +157,11 @@ Depth is at most 1, since there are only two target fields and cycles are reject
   (F4, Risks). `scan_max` is the largest captured number, 0 if none.
 - **Uniqueness domain** for collision skipping: `asset_tag` globally, exact; `name` per
   `(site, tenant)`, case-insensitive (F4). The taken set is fetched once per call.
-- **Candidates**: `max(counter.last_value, scan_max) + 1`, upward, skipping taken values.
+- **Candidates** lie on the grid `number_start + k·number_step` (both default 1, FEAT-19). With
+  `high = max(counter.last_value, scan_max)`, the first is `number_start` if `high < number_start`,
+  else the lowest grid value above `high`; then upward by `number_step`, skipping taken values.
+  Changing start or step on a used counter therefore never reissues at or below `high`. Padding is
+  not stored: it is the `#`-run width; the edit form's Padding field rewrites the run.
 - **Preview** reads the counter (no row → 0) with no lock and no write.
 - **Allocate** runs in `transaction.atomic()`: `get_or_create(scope_key=…)`, then
   `select_for_update().get(…)`, compute candidates, set `last_value` to the highest one handed out,
