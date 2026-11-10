@@ -44,6 +44,8 @@ class NamingConventionAPITest(
                 "template": "SW-###",
                 "role": cls.roles[3].pk,
                 "counter_scope": CounterScopeChoices.SITE,
+                "number_start": 100,
+                "number_step": 10,
             },
             {
                 "name": "API convention 2",
@@ -122,6 +124,7 @@ class NamingConventionAPIBehaviourTest(APITestCase):
         response = self._post()
         self.assertHttpStatus(response, status.HTTP_201_CREATED)
         self.assertEqual(response.data["counter_scope"]["value"], CounterScopeChoices.GLOBAL)
+        self.assertEqual((response.data["number_start"], response.data["number_step"]), (1, 1))
 
     def test_choice_fields_serialized_with_labels(self):
         self.add_permissions("netbox_naming.view_namingconvention")

@@ -1,6 +1,7 @@
 from django import forms
 
-from .templating import CF_PREFIX, TOKENS
+from .choices import KindChoices
+from .templating import CF_PREFIX, MAX_NUMBER_WIDTH, TOKENS
 
 __all__ = ("TemplateInput",)
 
@@ -14,4 +15,7 @@ class TemplateInput(forms.TextInput):
         context = super().get_context(name, value, attrs)
         context["widget"]["pk"] = self.attrs.get("data-pk")
         context["widget"]["tokens"] = [*sorted(TOKENS), f"{CF_PREFIX}<name>"]
+        context["widget"]["max_width"] = MAX_NUMBER_WIDTH
+        context["widget"]["numbered"] = KindChoices.NUMBERED
+        context["widget"]["tail"] = KindChoices.TAIL
         return context

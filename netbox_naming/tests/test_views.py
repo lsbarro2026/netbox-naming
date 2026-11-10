@@ -5,6 +5,7 @@ from utilities.testing import ViewTestCases
 from utilities.testing.views import ModelViewTestCase
 
 from netbox_naming.choices import CounterScopeChoices, KindChoices, TargetFieldChoices
+from netbox_naming.forms import NamingConventionForm
 from netbox_naming.models import NamingConvention
 
 
@@ -91,6 +92,37 @@ class NamingConventionViewTestCase(
         self.assertEqual(
             NamingConvention.objects.get(name="Import 2").counter_scope, CounterScopeChoices.GLOBAL
         )
+
+    def form(self, **data):
+        fields = {
+            "name": "Form convention",
+            "kind": KindChoices.NUMBERED,
+            "target_field": TargetFieldChoices.NAME,
+            "template": "FC-###",
+            "role": self.role.pk,
+            "counter_scope": CounterScopeChoices.GLOBAL,
+            "number_start": "1",
+            "number_step": "1",
+        }
+        fields.update(data)
+        return NamingConventionForm(data=fields)
+
+    def test_form_drops_numbering_and_tail_values_hidden_for_the_kind(self):
+        form = self.form(
+            kind=KindChoices.STATIC, template="FIXED", number_start="5", tail_max_length="8"
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        convention = form.save()
+        self.assertEqual((convention.number_start, convention.tail_max_length), (1, None))
+
+    def test_form_keeps_numbering_for_numbered(self):
+        form = self.form(number_start="100", number_step="10")
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual((form.instance.number_start, form.instance.number_step), (100, 10))
+
+    def test_form_padding_starts_at_the_run_width(self):
+        convention = NamingConvention.objects.get(name="Convention 1")
+        self.assertEqual(NamingConventionForm(instance=convention)["number_padding"].initial, 2)
 
     def test_import_ambiguous_device_type_slug_is_a_row_error(self):
         rows = (

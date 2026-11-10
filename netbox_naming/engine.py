@@ -222,7 +222,16 @@ def _numbered(convention, context, rows, *, lock):
     }
     # Sorted, so concurrent allocations lock counters in the same order.
     sequences = {
-        pattern: _Sequence(target, context, scope_filter, key, *pattern, lock=lock)
+        pattern: _Sequence(
+            target,
+            context,
+            scope_filter,
+            key,
+            *pattern,
+            start=convention.number_start,
+            step=convention.number_step,
+            lock=lock,
+        )
         for pattern, key in sorted(keys.items(), key=lambda item: item[1])
     }
 
@@ -273,7 +282,9 @@ def _taken_numbers(queryset, target, prefix, width, suffix):
 class _Sequence:
     """Hands out numbers for one rendered pattern: past the counter and the scan, skipping taken."""
 
-    def __init__(self, target, context, scope_filter, key, prefix, width, suffix, *, lock):
+    def __init__(
+        self, target, context, scope_filter, key, prefix, width, suffix, *, start, step, lock
+    ):
         self.pattern = f"{prefix}{'#' * width}{suffix}"
         if lock:
             NamingCounter.objects.get_or_create(scope_key=key)
@@ -292,17 +303,21 @@ class _Sequence:
             Device.objects.filter(**scope_filter), target, prefix, width, suffix
         )
         self.taken = _taken_numbers(_domain(target, context), target, prefix, width, suffix)
-        self.next = max(last_value, max(scanned, default=0)) + 1
+        # Numbers lie on the grid start + k*step; the first is the lowest one above the high-water
+        # mark, so changing start or step never reissues below it (core plan, "Numbering").
+        high = max(last_value, max(scanned, default=0))
+        self.next = start if high < start else start + ((high - start) // step + 1) * step
+        self.step = step
         self.limit = 10**width
         self.highest = None
 
     def take(self):
         number = self.next
         while number in self.taken:
-            number += 1
+            number += self.step
         if number >= self.limit:
             raise NumbersExhausted(f"{self.pattern} has no numbers left")
-        self.next = number + 1
+        self.next = number + self.step
         self.highest = number
         return number
 

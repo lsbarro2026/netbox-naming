@@ -12,8 +12,10 @@ from utilities.forms.fields import (
 from utilities.forms.rendering import FieldSet
 
 from .choices import CounterScopeChoices, KindChoices, TargetFieldChoices
+from .exceptions import TemplateError
 from .generator import MAX_COUNT
 from .models import NamingConvention
+from .templating import MAX_NUMBER_WIDTH, NumberRun, parse_template
 from .widgets import TemplateInput
 
 __all__ = (
@@ -37,11 +39,22 @@ class NamingConventionForm(PrimaryModelForm):
     preview_tail = forms.CharField(
         required=False, label="Sample tail", help_text="For custom-tail conventions."
     )
+    # Form-only: edits the width of the template's '#' run, which stays the source of truth.
+    number_padding = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=MAX_NUMBER_WIDTH,
+        label="Padding",
+        help_text="Digits in the number; sets the length of the template's <code>#</code> run.",
+    )
 
     fieldsets = (
         FieldSet("name", "kind", "target_field", "template", "description", "owner", "tags", name="Convention"),
         FieldSet("role", "device_type", name="Applies to"),
-        FieldSet("counter_scope", "tail_max_length", name="Numbering"),
+        FieldSet(
+            "counter_scope", "number_start", "number_step", "number_padding", name="Numbering"
+        ),
+        FieldSet("tail_max_length", name="Tail"),
         FieldSet("preview_location", "preview_tail", name="Preview"),
     )
 
@@ -49,6 +62,25 @@ class NamingConventionForm(PrimaryModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.fields["template"].widget.attrs["data-pk"] = self.instance.pk
+        try:
+            runs = [
+                p for p in parse_template(self.instance.template or "") if isinstance(p, NumberRun)
+            ]
+        except TemplateError:
+            runs = []
+        if runs:
+            self.fields["number_padding"].initial = runs[0].width
+
+    def clean(self):
+        super().clean()
+        cleaned = self.cleaned_data
+        # The script hides these for other kinds, so a stale hidden value must not block the save.
+        kind = cleaned.get("kind")
+        if kind != KindChoices.NUMBERED:
+            cleaned["number_start"] = cleaned["number_step"] = 1
+        if kind != KindChoices.TAIL:
+            cleaned["tail_max_length"] = None
+        return cleaned
 
     class Meta:
         model = NamingConvention
@@ -60,6 +92,8 @@ class NamingConventionForm(PrimaryModelForm):
             "role",
             "device_type",
             "counter_scope",
+            "number_start",
+            "number_step",
             "tail_max_length",
             "description",
             "owner",
@@ -74,6 +108,8 @@ class NamingConventionForm(PrimaryModelForm):
             "template": "Tokens in braces, <code>#</code> for the number run; "
             "e.g. <code>{site}-AP-###</code>",
             "counter_scope": "Numbered conventions only: where the number counter restarts.",
+            "number_start": "The first number handed out.",
+            "number_step": "How far apart consecutive numbers are, e.g. 10 for 10, 20, 30.",
             "tail_max_length": "Custom-tail conventions only: the longest tail a user may type.",
         }
 
@@ -128,6 +164,8 @@ class NamingConventionImportForm(PrimaryModelImportForm):
             "role",
             "device_type",
             "counter_scope",
+            "number_start",
+            "number_step",
             "tail_max_length",
             "description",
             "owner",

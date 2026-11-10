@@ -41,6 +41,8 @@ class NamingConventionPanel(ObjectAttributesPanel):
     role = attrs.RelatedObjectAttr("role", linkify=True)
     device_type = attrs.RelatedObjectAttr("device_type", linkify=True)
     counter_scope = attrs.ChoiceAttr("counter_scope")
+    number_start = attrs.NumericAttr("number_start")
+    number_step = attrs.NumericAttr("number_step")
     tail_max_length = attrs.NumericAttr("tail_max_length")
     description = attrs.TextAttr("description")
 
@@ -208,6 +210,9 @@ class TemplatePreviewView(LoginRequiredMixin, View):
         convention.template = data.get("template", "")
         convention.counter_scope = data.get("counter_scope") or CounterScopeChoices.GLOBAL
         convention.tail_max_length = int(tail_max_length) if tail_max_length.isdigit() else None
+        for name in ("number_start", "number_step"):
+            value = data.get(name, "")
+            setattr(convention, name, max(int(value), 1) if value.isdigit() else 1)
         convention.role, convention.device_type = role, device_type
 
         context = NamingContext(
