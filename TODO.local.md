@@ -36,7 +36,7 @@
 - **Source:** /todo-expanded, 2026-11-10.
 - **Route:** judgment
 
-### FEAT-23 — [BLOCKED: FEAT-22] [BLOCKED: FEAT-21] name-replacements: Acceptance
+### FEAT-23 — [BLOCKED: FEAT-25] [BLOCKED: FEAT-22] [BLOCKED: FEAT-21] name-replacements: Acceptance
 - **What:** Check `name-replacements` end to end against the original request in `docs/plan/name-replacements/overview.md` ("Request"), once every segment has landed. Turn each clause of the request into an observable check (at least: a location slug `isacii-…` yields device names `isac-ii-…` in preview, allocate and the generator; `isaciil1` and `isaciig` both map to `isac-ii`; a rule can be created and edited in the UI and the REST API); run the test suite, then exercise the feature in the running app. Write the results to `docs/plan/name-replacements/acceptance.md`: each check, pass/fail, and the evidence. File every gap as its own bug through `/plan-todo`'s spin-off protocol (`.claude/skills/plan-todo/todo-planning-reference.md`, "Spinning off work"), not fixed inline.
 - **Why:** each segment was verified against its own plan; this checks that together they deliver what was asked.
 - **Request:** "Please add a new feature, name replacements".
@@ -48,4 +48,26 @@
 - **Open questions:** none.
 - **Plan:** full.
 - **Source:** /todo-expanded, 2026-11-10.
+- **Route:** judgment
+
+### FEAT-24 — [BLOCKED: FEAT-21] rules-engine: NameReplacement model and migration
+- **What:** Implement breakdown entry R1 of `docs/plan/name-replacements/rules-engine/plan.md`: the `NameReplacement(PrimaryModel)` model in `netbox_naming/models.py` (fields, `Meta.ordering`, `__str__` and `clean()` exactly as plan.md § Contracts fixes them), migration `0003_namereplacement`, and model tests. plan.md is binding; any departure is recorded under its Deviations section. The plan docs stay in place and are never deleted or archived.
+- **Why:** the model is the contract `rules-ui` (FEAT-22) builds against, so it lands first and `rules-ui`'s implementation gates on it.
+- **Files:** `netbox_naming/models.py`, `netbox_naming/migrations/0003_namereplacement.py` (new), `netbox_naming/tests/test_models.py`.
+- **Docs:** docs/plan/name-replacements/rules-engine/plan.md#r1-namereplacement-model-and-migration
+- **Gotchas:** generate the migration in the `dev/` container; check `netbox_naming/migrations/` for the latest migration first (0002_numbering_start_step at planning) and depend on it. `sources` is an `ArrayField` (`django.contrib.postgres.fields`).
+- **Acceptance:** model tests from plan.md § Test strategy pass; `makemigrations --check` is clean; full suite green.
+- **Out of scope:** applying the rules (R2); forms, views, API, navigation (`rules-ui`).
+- **Plan:** fast.
+- **Route:** routine
+
+### FEAT-25 — [BLOCKED: FEAT-24] rules-engine: apply name replacements when rendering
+- **What:** Implement breakdown entry R2 of `docs/plan/name-replacements/rules-engine/plan.md`: `compile_replacements` in `netbox_naming/templating.py`, `_load_replacements` and threading the replace function through `preview`/`allocate`/`_generate`/`_nested`/`_render` in `netbox_naming/engine.py`, and `_shape` in `netbox_naming/preview.py`, as plan.md § Design describes. plan.md is binding; any departure is recorded under its Deviations section. This is the last item of the segment: set plan.md's Status to Implemented. The plan docs stay in place and are never deleted or archived.
+- **Why:** delivers the request: `isacii`-style slugs (and many-to-one sources like `isaciil1`, `isaciig`) become `isac-ii` in every generated name and asset tag.
+- **Files:** `netbox_naming/templating.py`, `netbox_naming/engine.py`, `netbox_naming/preview.py`, `netbox_naming/tests/test_templating.py`, `netbox_naming/tests/test_engine.py`, `netbox_naming/tests/test_preview.py`, `netbox_naming/tests/test_generator.py`, `docs/plan/name-replacements/rules-engine/plan.md`.
+- **Docs:** docs/plan/name-replacements/rules-engine/plan.md#r2-apply-replacements-when-rendering
+- **Gotchas:** `{tail}`, `{name}` and `{asset_tag}` are never replaced; literals are never replaced; counter, scan, length and uniqueness code stays unchanged. Keep `templating.py` DB-free.
+- **Acceptance:** the templating, engine, preview and generator tests from plan.md § Test strategy pass; the browser check passes; full suite green; plan.md Status reads Implemented.
+- **Out of scope:** management UI and API (`rules-ui`, FEAT-22); renaming existing devices.
+- **Plan:** full.
 - **Route:** judgment
