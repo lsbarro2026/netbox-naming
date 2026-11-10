@@ -23,7 +23,7 @@ Check the plugin loads: `manage.py check`, or **Admin → Plugins** in the UI.
 ## Other NetBox versions
 
 The NetBox image tag is the `NETBOX_VERSION` build arg (default `v4.7.3`). To run against the oldest
-supported version, give it its own compose project so it gets its own database volume — a NetBox 4.6
+supported version, give it its own compose project so it gets its own database volume: a NetBox 4.6
 database must never be one that 4.7 has already migrated:
 
 ```sh
