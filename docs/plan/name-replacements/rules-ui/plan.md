@@ -171,4 +171,9 @@ Filed as a chain U1 → U2. U1 waits on this Plan item and on rules-engine R1 (m
 
 ## Deviations
 
-None yet.
+- **U1 (FEAT-26): `display_url` left out of `NameReplacementSerializer`.** `display_url` reverses the
+  UI detail route `plugins:netbox_naming:namereplacement`, which U2 registers, so with U1 alone every
+  serialization raised `ImproperlyConfigured`. U2 must add `"display_url"` back to the serializer's
+  `fields` (after `"url"`) once its detail route exists.
+- **U1: query-count baseline.** NetBox's API list test needs a `namereplacement:api_list_objects`
+  entry, so U1 also records it in `tests/query_counts.json`.

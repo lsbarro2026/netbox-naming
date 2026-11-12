@@ -7,8 +7,8 @@ except ImportError:  # NetBox 4.6 names the same mixin BaseFilterSetTests
     from utilities.testing import BaseFilterSetTests as BaseFilterSetTestMixin
 
 from netbox_naming.choices import CounterScopeChoices, KindChoices, TargetFieldChoices
-from netbox_naming.filtersets import NamingConventionFilterSet
-from netbox_naming.models import NamingConvention
+from netbox_naming.filtersets import NameReplacementFilterSet, NamingConventionFilterSet
+from netbox_naming.models import NameReplacement, NamingConvention
 
 
 class NamingConventionFilterSetTest(BaseFilterSetTestMixin, TestCase):
@@ -89,3 +89,47 @@ class NamingConventionFilterSetTest(BaseFilterSetTestMixin, TestCase):
         self.assertEqual(self._names({"q": "AP-###"}), {"AP numbers"})
         self.assertEqual(self._names({"q": "wireless"}), {"AP numbers"})
         self.assertEqual(self._names({"q": "  "}), set(NamingConvention.objects.values_list("name", flat=True)))
+
+
+class NameReplacementFilterSetTest(BaseFilterSetTestMixin, TestCase):
+    queryset = NameReplacement.objects.all()
+    filterset = NameReplacementFilterSet
+    ignore_fields = ("owner", "comments", "custom_field_data", "sources")
+
+    @classmethod
+    def setUpTestData(cls):
+        NameReplacement.objects.bulk_create(
+            [
+                NameReplacement(sources=["isaciil1", "isaciig"], replacement="isac-ii", description="ISAC II"),
+                NameReplacement(sources=["Hub-West"], replacement="hw"),
+                NameReplacement(sources=["lab"], replacement="laboratory", description="Test lab"),
+            ]
+        )
+
+    def _replacements(self, params):
+        return set(self.filterset(params, self.queryset).qs.values_list("replacement", flat=True))
+
+    def test_id(self):
+        pk = NameReplacement.objects.get(replacement="hw").pk
+        self.assertEqual(self._replacements({"id": [pk]}), {"hw"})
+
+    def test_replacement(self):
+        self.assertEqual(self._replacements({"replacement": ["isac-ii"]}), {"isac-ii"})
+
+    def test_description(self):
+        self.assertEqual(self._replacements({"description": ["Test lab"]}), {"laboratory"})
+
+    def test_source(self):
+        self.assertEqual(self._replacements({"source": ["ISACIIG"]}), {"isac-ii"})  # case-insensitive
+        self.assertEqual(self._replacements({"source": ["hub-"]}), {"hw"})  # substring
+        self.assertEqual(self._replacements({"source": ["isaciil1", "lab"]}), {"isac-ii", "laboratory"})  # OR
+        self.assertEqual(self._replacements({"source": ["nope"]}), set())
+
+    def test_q(self):
+        self.assertEqual(self._replacements({"q": "isaciig"}), {"isac-ii"})  # sources
+        self.assertEqual(self._replacements({"q": "LABORATORY"}), {"laboratory"})  # replacement
+        self.assertEqual(self._replacements({"q": "test"}), {"laboratory"})  # description
+        self.assertEqual(self._replacements({"q": "  "}), {"isac-ii", "hw", "laboratory"})
+
+    def test_q_and_source_combine(self):
+        self.assertEqual(self._replacements({"q": "lab", "source": ["lab"]}), {"laboratory"})

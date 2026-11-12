@@ -1,14 +1,14 @@
 import django_filters
 from dcim.models import DeviceRole, DeviceType
-from django.db.models import Q
+from django.db.models import CharField, F, Func, Q, Value
 from netbox.filtersets import PrimaryModelFilterSet
-from utilities.filters import TreeNodeMultipleChoiceFilter
+from utilities.filters import MultiValueCharFilter, TreeNodeMultipleChoiceFilter
 from utilities.filtersets import register_filterset
 
 from .choices import CounterScopeChoices, KindChoices, TargetFieldChoices
-from .models import NamingConvention
+from .models import NameReplacement, NamingConvention
 
-__all__ = ("NamingConventionFilterSet",)
+__all__ = ("NameReplacementFilterSet", "NamingConventionFilterSet")
 
 
 @register_filterset
@@ -60,4 +60,40 @@ class NamingConventionFilterSet(PrimaryModelFilterSet):
             return queryset
         return queryset.filter(
             Q(name__icontains=value) | Q(template__icontains=value) | Q(description__icontains=value)
+        )
+
+
+def _with_sources_text(queryset):
+    # Django has no array icontains and Postgres lower() takes no array, so match on the joined text
+    if "sources_text" in queryset.query.annotations:
+        return queryset
+    return queryset.annotate(
+        sources_text=Func(F("sources"), Value("\n"), function="array_to_string", output_field=CharField())
+    )
+
+
+@register_filterset
+class NameReplacementFilterSet(PrimaryModelFilterSet):
+    # Substring, not exact, because that is how the engine matches
+    source = MultiValueCharFilter(method="filter_source", label="Source (substring)")
+
+    class Meta:
+        model = NameReplacement
+        fields = ("id", "replacement", "description")
+
+    def filter_source(self, queryset, name, value):
+        if not value:
+            return queryset
+        query = Q()
+        for v in value:
+            query |= Q(sources_text__icontains=v)
+        return _with_sources_text(queryset).filter(query)
+
+    def search(self, queryset, name, value):
+        if not value.strip():
+            return queryset
+        return _with_sources_text(queryset).filter(
+            Q(replacement__icontains=value)
+            | Q(description__icontains=value)
+            | Q(sources_text__icontains=value)
         )

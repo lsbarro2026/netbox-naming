@@ -4,9 +4,9 @@ from rest_framework import status
 from utilities.api import get_serializer_for_model
 from utilities.testing import APITestCase, APIViewTestCases
 
-from netbox_naming.api.serializers import NamingConventionSerializer
+from netbox_naming.api.serializers import NameReplacementSerializer, NamingConventionSerializer
 from netbox_naming.choices import CounterScopeChoices, KindChoices, TargetFieldChoices
-from netbox_naming.models import NamingConvention
+from netbox_naming.models import NameReplacement, NamingConvention
 
 
 class NamingConventionAPITest(
@@ -145,3 +145,70 @@ class NamingConventionAPIBehaviourTest(APITestCase):
 
     def test_route_is_under_plugins_api(self):
         self.assertEqual(self._get_list_url(), reverse("plugins-api:netbox_naming-api:namingconvention-list"))
+
+
+class NameReplacementAPITest(
+    APIViewTestCases.GetObjectViewTestCase,
+    APIViewTestCases.ListObjectsViewTestCase,
+    APIViewTestCases.CreateObjectViewTestCase,
+    APIViewTestCases.UpdateObjectViewTestCase,
+    APIViewTestCases.DeleteObjectViewTestCase,
+):
+    model = NameReplacement
+    view_namespace = "plugins-api:netbox_naming"
+    brief_fields = ["description", "display", "id", "replacement", "url"]
+
+    @classmethod
+    def setUpTestData(cls):
+        for i in range(1, 4):
+            NameReplacement.objects.create(sources=[f"src{i}a", f"src{i}b"], replacement=f"rep{i}")
+
+        cls.create_data = [
+            {"sources": ["new1"], "replacement": "api-1"},
+            {"sources": ["new2a", "new2b"], "replacement": "api-2", "description": "Two sources"},
+            {"sources": ["new3"], "replacement": "api-3"},
+        ]
+        cls.bulk_update_data = {"description": "Bulk updated"}
+        # A source that clashes with another row fails the model's clean()
+        cls.bulk_update_invalid_data = {"sources": ["src1a"]}
+
+
+class NameReplacementAPIBehaviourTest(APITestCase):
+    model = NameReplacement
+    view_namespace = "plugins-api:netbox_naming"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.existing = NameReplacement.objects.create(sources=["isaciil1", "isaciig"], replacement="isac-ii")
+
+    def test_serializer_resolves_for_event_rules(self):
+        self.assertIs(get_serializer_for_model(NameReplacement), NameReplacementSerializer)
+
+    def test_sources_round_trip_as_list(self):
+        self.add_permissions("netbox_naming.add_namereplacement", "netbox_naming.view_namereplacement")
+        response = self.client.post(
+            self._get_list_url(), {"sources": ["a,b", "c"], "replacement": "x"}, format="json", **self.header
+        )
+        self.assertHttpStatus(response, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["sources"], ["a,b", "c"])
+        obj = NameReplacement.objects.get(replacement="x")
+        response = self.client.get(self._get_detail_url(obj), **self.header)
+        self.assertEqual(response.data["sources"], ["a,b", "c"])
+
+    def test_cross_row_source_clash_rejected(self):
+        self.add_permissions("netbox_naming.add_namereplacement")
+        response = self.client.post(
+            self._get_list_url(), {"sources": ["ISACIIG"], "replacement": "other"}, format="json", **self.header
+        )
+        self.assertHttpStatus(response, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("sources", response.data)
+        self.assertFalse(NameReplacement.objects.filter(replacement="other").exists())
+
+    def test_filter_by_source(self):
+        self.add_permissions("netbox_naming.view_namereplacement")
+        response = self.client.get(f"{self._get_list_url()}?source=ACIIG", **self.header)
+        self.assertHttpStatus(response, status.HTTP_200_OK)
+        self.assertEqual([r["id"] for r in response.data["results"]], [self.existing.pk])
+
+    def test_route_is_under_plugins_api(self):
+        self.assertEqual(self._get_list_url(), reverse("plugins-api:netbox_naming-api:namereplacement-list"))
