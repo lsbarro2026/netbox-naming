@@ -1,4 +1,5 @@
 {
+  "namereplacement:api_list_objects": 12,
   "namingconvention:api_list_objects": 12,
   "namingconvention:list_objects_with_permission": 17
 }
