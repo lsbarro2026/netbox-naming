@@ -1,5 +1,6 @@
 from core.models import ObjectType
 from dcim.models import Device
+from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -11,7 +12,7 @@ from .choices import CounterScopeChoices, KindChoices, TargetFieldChoices
 from .exceptions import TemplateError
 from .templating import TAIL, NumberRun, Token, cf_token_names, parse_template
 
-__all__ = ("NamingConvention", "NamingCounter")
+__all__ = ("NameReplacement", "NamingConvention", "NamingCounter")
 
 
 def _referenced_fields(parts):
@@ -183,6 +184,38 @@ class NamingConvention(PrimaryModel):
                             f"convention '{other.name}', whose template references "
                             f"{{{self.target_field}}}."
                         }
+                    )
+
+
+class NameReplacement(PrimaryModel):
+    replacement = models.CharField(max_length=100)
+    sources = ArrayField(base_field=models.CharField(max_length=100))
+
+    class Meta:
+        ordering = ("replacement", "pk")
+
+    def __str__(self):
+        return f"{', '.join(self.sources)} → {self.replacement}"
+
+    def clean(self):
+        super().clean()
+
+        # full_clean() runs clean() even when a field is missing, so `sources` can be None here.
+        sources = self.sources or []
+        if not self.replacement.strip():
+            raise ValidationError({"replacement": "The replacement cannot be empty."})
+        if any(not s.strip() for s in sources):
+            raise ValidationError({"sources": "Sources cannot be empty."})
+
+        folded = [s.lower() for s in sources]
+        if len(set(folded)) != len(folded):
+            raise ValidationError({"sources": "Sources must be unique, ignoring case."})
+
+        for other in NameReplacement.objects.exclude(pk=self.pk):
+            for source in other.sources:
+                if source.lower() in folded:
+                    raise ValidationError(
+                        {"sources": f"'{source}' is already a source of replacement '{other}'."}
                     )
 
 

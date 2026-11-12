@@ -7,7 +7,7 @@ from django.test import TestCase
 from extras.models import CustomField
 
 from netbox_naming.choices import CounterScopeChoices, KindChoices, TargetFieldChoices
-from netbox_naming.models import NamingConvention, NamingCounter
+from netbox_naming.models import NameReplacement, NamingConvention, NamingCounter
 
 
 class ModelTestBase(TestCase):
@@ -184,6 +184,55 @@ class ProtectTest(ModelTestBase):
     def test_unreferenced_role_deletes(self):
         self.make().save()
         self.other_role.delete()
+
+
+class NameReplacementTest(TestCase):
+    def make(self, replacement="isac-ii", sources=("isaciil1", "isaciig"), **kwargs):
+        return NameReplacement(replacement=replacement, sources=list(sources), **kwargs)
+
+    def assertInvalid(self, rule, field):
+        with self.assertRaises(ValidationError) as ctx:
+            rule.full_clean()
+        self.assertIn(field, ctx.exception.message_dict)
+
+    def test_valid(self):
+        self.make().full_clean()
+
+    def test_str(self):
+        self.assertEqual(str(self.make()), "isaciil1, isaciig → isac-ii")
+
+    def test_ordering(self):
+        self.assertEqual(NameReplacement._meta.ordering, ("replacement", "pk"))
+
+    def test_empty_sources(self):
+        self.assertInvalid(self.make(sources=[]), "sources")
+
+    def test_empty_source(self):
+        self.assertInvalid(self.make(sources=["a", ""]), "sources")
+
+    def test_blank_only_source(self):
+        self.assertInvalid(self.make(sources=["  "]), "sources")
+
+    def test_empty_replacement(self):
+        self.assertInvalid(self.make(replacement=""), "replacement")
+        self.assertInvalid(self.make(replacement="  "), "replacement")
+
+    def test_duplicate_within_row_ignores_case(self):
+        self.assertInvalid(self.make(sources=["abc", "ABC"]), "sources")
+
+    def test_clash_across_rows_ignores_case(self):
+        self.make().save()
+        rule = self.make(replacement="other", sources=["ISACIIG"])
+        with self.assertRaises(ValidationError) as ctx:
+            rule.full_clean()
+        message = " ".join(ctx.exception.message_dict["sources"])
+        self.assertIn("isaciig", message)
+        self.assertIn("isac-ii", message)
+
+    def test_resaving_does_not_clash_with_itself(self):
+        rule = self.make()
+        rule.save()
+        rule.full_clean()
 
 
 class NamingCounterTest(TestCase):
