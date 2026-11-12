@@ -16,19 +16,7 @@
 - **Plan:** full.
 - **Source:** /todo-expanded, 2026-11-10.
 - **Route:** judgment
-
-### FEAT-24 — rules-engine: NameReplacement model and migration
-- **What:** Implement breakdown entry R1 of `docs/plan/name-replacements/rules-engine/plan.md`: the `NameReplacement(PrimaryModel)` model in `netbox_naming/models.py` (fields, `Meta.ordering`, `__str__` and `clean()` exactly as plan.md § Contracts fixes them), migration `0003_namereplacement`, and model tests. plan.md is binding; any departure is recorded under its Deviations section. The plan docs stay in place and are never deleted or archived.
-- **Why:** the model is the contract `rules-ui` (FEAT-22) builds against, so it lands first and `rules-ui`'s implementation gates on it.
-- **Files:** `netbox_naming/models.py`, `netbox_naming/migrations/0003_namereplacement.py` (new), `netbox_naming/tests/test_models.py`.
-- **Docs:** docs/plan/name-replacements/rules-engine/plan.md#r1-namereplacement-model-and-migration
-- **Gotchas:** generate the migration in the `dev/` container; check `netbox_naming/migrations/` for the latest migration first (0002_numbering_start_step at planning) and depend on it. `sources` is an `ArrayField` (`django.contrib.postgres.fields`).
-- **Acceptance:** model tests from plan.md § Test strategy pass; `makemigrations --check` is clean; full suite green.
-- **Out of scope:** applying the rules (R2); forms, views, API, navigation (`rules-ui`).
-- **Plan:** fast.
-- **Route:** routine
-
-### FEAT-25 — [BLOCKED: FEAT-24] rules-engine: apply name replacements when rendering
+### FEAT-25 — rules-engine: apply name replacements when rendering
 - **What:** Implement breakdown entry R2 of `docs/plan/name-replacements/rules-engine/plan.md`: `compile_replacements` in `netbox_naming/templating.py`, `_load_replacements` and threading the replace function through `preview`/`allocate`/`_generate`/`_nested`/`_render` in `netbox_naming/engine.py`, and `_shape` in `netbox_naming/preview.py`, as plan.md § Design describes. plan.md is binding; any departure is recorded under its Deviations section. This is the last item of the segment: set plan.md's Status to Implemented. The plan docs stay in place and are never deleted or archived.
 - **Why:** delivers the request: `isacii`-style slugs (and many-to-one sources like `isaciil1`, `isaciig`) become `isac-ii` in every generated name and asset tag.
 - **Files:** `netbox_naming/templating.py`, `netbox_naming/engine.py`, `netbox_naming/preview.py`, `netbox_naming/tests/test_templating.py`, `netbox_naming/tests/test_engine.py`, `netbox_naming/tests/test_preview.py`, `netbox_naming/tests/test_generator.py`, `docs/plan/name-replacements/rules-engine/plan.md`.
@@ -39,7 +27,7 @@
 - **Plan:** full.
 - **Route:** judgment
 
-### FEAT-26 — [BLOCKED: FEAT-24] rules-ui: NameReplacement filterset and REST API
+### FEAT-26 — rules-ui: NameReplacement filterset and REST API
 - **What:** Implement breakdown entry U1 of `docs/plan/name-replacements/rules-ui/plan.md`: `NameReplacementFilterSet` (`sources_text` annotation, `source` filter, `search`), `NameReplacementSerializer`, `NameReplacementViewSet` and its `namereplacements` router entry, exactly as plan.md § Design fixes them, with the API and filterset tests from § Test strategy. plan.md is binding; any departure is recorded under its Deviations section. The plan docs stay in place and are never deleted or archived.
 - **Why:** lets replacement rules be managed over the REST API and gives the UI's list view its filterset.
 - **Files:** `netbox_naming/filtersets.py`, `netbox_naming/api/serializers.py`, `netbox_naming/api/views.py`, `netbox_naming/api/urls.py`, `netbox_naming/tests/test_api.py`, `netbox_naming/tests/test_filtersets.py`.
