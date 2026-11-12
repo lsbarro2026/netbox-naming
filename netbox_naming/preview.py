@@ -11,9 +11,17 @@ from dataclasses import dataclass, field
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 
 from .choices import KindChoices, TargetFieldChoices
-from .engine import Proposal, preview
+from .engine import Proposal, _load_replacements, preview
 from .exceptions import MissingToken, NamingError, TemplateError
-from .templating import TAIL, Literal, NumberRun, Token, parse_template, resolve_token
+from .templating import (
+    TAIL,
+    UNREPLACED_TOKENS,
+    Literal,
+    NumberRun,
+    Token,
+    parse_template,
+    resolve_token,
+)
 
 __all__ = ("SAMPLE_COUNT", "TemplatePreview", "preview_convention")
 
@@ -109,8 +117,10 @@ def _implied_kind(parts):
 def _shape(parts, context, tail):
     """The template rendered as far as the context allows; returns (shape, unresolved token names).
 
-    Never shows a number: it depends on the rendered prefix.
+    Never shows a number: it depends on the rendered prefix. Applies name replacements as the
+    engine's `_render` does.
     """
+    replace = _load_replacements()
     pieces, missing = [], set()
     for part in parts:
         if isinstance(part, Literal):
@@ -118,7 +128,7 @@ def _shape(parts, context, tail):
         elif isinstance(part, NumberRun):
             pieces.append("#" * part.width)
         elif value := resolve_token(part.name, context, tail=tail):
-            pieces.append(value)
+            pieces.append(value if part.name in UNREPLACED_TOKENS else replace(value))
         else:
             pieces.append(f"‹{part.name}›")
             missing.add(part.name)

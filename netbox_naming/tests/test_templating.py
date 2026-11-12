@@ -12,6 +12,7 @@ from netbox_naming.templating import (
     NumberRun,
     Token,
     cf_token_names,
+    compile_replacements,
     is_known_token,
     parse_template,
     resolve_token,
@@ -202,6 +203,40 @@ class RegistryTest(SimpleTestCase):
         error = MissingToken("room")
         self.assertEqual(error.token, "room")
         self.assertIn("{room}", str(error))
+
+
+class ReplacementTest(SimpleTestCase):
+    def test_longest_source_wins(self):
+        replace = compile_replacements([("isacii", "x"), ("isaciil1", "isac-ii")])
+        self.assertEqual(replace("isaciil1"), "isac-ii")
+        self.assertEqual(replace("isacii"), "x")
+
+    def test_several_sources_one_replacement(self):
+        replace = compile_replacements([("isaciil1", "isac-ii"), ("isaciig", "isac-ii")])
+        self.assertEqual(replace("isaciil1"), "isac-ii")
+        self.assertEqual(replace("isaciig"), "isac-ii")
+
+    def test_case_insensitive_match_verbatim_replacement(self):
+        replace = compile_replacements([("isacii", "ISAC-ii")])
+        self.assertEqual(replace("IsAcII-b"), "ISAC-ii-b")
+
+    def test_no_chaining(self):
+        self.assertEqual(compile_replacements([("a", "aa")])("a"), "aa")
+        replace = compile_replacements([("a", "b"), ("b", "c")])
+        self.assertEqual(replace("ab"), "bc")
+
+    def test_metacharacters_are_literal(self):
+        replace = compile_replacements([("a.b", "x")])
+        self.assertEqual(replace("axb"), "axb")
+        self.assertEqual(replace("a.b"), "x")
+
+    def test_no_pairs_is_identity(self):
+        self.assertEqual(compile_replacements([])("isacii"), "isacii")
+        self.assertEqual(compile_replacements([("", "x")])("isacii"), "isacii")
+
+    def test_first_pair_wins_a_duplicate_folded_source(self):
+        replace = compile_replacements([("ISACII", "first"), ("isacii", "second")])
+        self.assertEqual(replace("isacii"), "first")
 
 
 class NoFormattingTest(SimpleTestCase):

@@ -80,6 +80,30 @@ TOKENS = {
 }
 
 
+# Tokens name replacements never touch: user-typed, or values the engine already produced
+# (rules-engine plan, "Engine").
+UNREPLACED_TOKENS = frozenset({TAIL, "name", "asset_tag"})
+
+
+def compile_replacements(pairs):
+    """Return `replace(text)` for `(source, replacement)` pairs in priority order.
+
+    One case-insensitive pass, longest source first; replaced text is never re-scanned
+    (rules-engine plan, "Pure helper").
+    """
+    table = {}
+    for source, replacement in pairs:
+        if source:
+            table.setdefault(source.lower(), replacement)
+    if not table:
+        return lambda text: text
+    pattern = re.compile(
+        "|".join(re.escape(s) for s in sorted(table, key=lambda s: (-len(s), s))), re.IGNORECASE
+    )
+    # A Unicode case pair `re.I` matches but `.lower()` doesn't fold (e.g. 'ſ'/'s') stays as is.
+    return lambda text: pattern.sub(lambda m: table.get(m[0].lower(), m[0]), text)
+
+
 def is_known_token(name):
     return name in TOKENS or _CF_NAME_RE.fullmatch(name) is not None
 
