@@ -24,8 +24,17 @@ from .exceptions import (
     TemplateError,
     TooLong,
 )
-from .models import NamingConvention, NamingCounter
-from .templating import TAIL, Literal, NumberRun, Token, parse_template, resolve_token
+from .models import NameReplacement, NamingConvention, NamingCounter
+from .templating import (
+    TAIL,
+    UNREPLACED_TOKENS,
+    Literal,
+    NumberRun,
+    Token,
+    compile_replacements,
+    parse_template,
+    resolve_token,
+)
 
 __all__ = ("NamingContext", "Proposal", "allocate", "find_convention", "preview")
 
@@ -92,16 +101,26 @@ def find_convention(target_field, role, device_type):
 
 def preview(convention, context, count=1, *, tail=None):
     """Return the next `count` proposals without taking locks or writing anything."""
-    return _generate(convention, context, count, tail, lock=False, depth=0)
+    replace = _load_replacements()
+    return _generate(convention, context, count, tail, lock=False, depth=0, replace=replace)
 
 
 def allocate(convention, context, count=1, *, tail=None):
     """Return the next `count` proposals and spend their numbers, atomically."""
     with transaction.atomic():
-        return _generate(convention, context, count, tail, lock=True, depth=0)
+        replace = _load_replacements()
+        return _generate(convention, context, count, tail, lock=True, depth=0, replace=replace)
 
 
-def _generate(convention, context, count, tail, *, lock, depth):
+def _load_replacements():
+    """The global name-replacement rules as one `replace(text)`; lowest pk wins a duplicate."""
+    rows = NameReplacement.objects.order_by("pk").values_list("sources", "replacement")
+    return compile_replacements(
+        (source, replacement) for sources, replacement in rows for source in sources
+    )
+
+
+def _generate(convention, context, count, tail, *, lock, depth, replace):
     if count < 1:
         raise ValueError("count must be at least 1")
     target = convention.target_field
@@ -110,19 +129,23 @@ def _generate(convention, context, count, tail, *, lock, depth):
         _check_tail(tail, convention)
 
     # Dependencies first, so in `allocate` their counters are locked before this one's.
-    nested = _nested(parts, convention, context, count, tail, lock=lock, depth=depth)
+    nested = _nested(
+        parts, convention, context, count, tail, lock=lock, depth=depth, replace=replace
+    )
     rows = []
     for i in range(count):
         row_parts = {name: proposals[i].value for name, proposals in nested.items()}
         nested_conflict = any(proposals[i].conflict for proposals in nested.values())
-        rows.append((*_render(parts, context, tail, row_parts), row_parts, nested_conflict))
+        rows.append(
+            (*_render(parts, context, tail, row_parts, replace), row_parts, nested_conflict)
+        )
 
     if any(isinstance(p, NumberRun) for p in parts):
         return _numbered(convention, context, rows, lock=lock)
     return _fixed(target, context, rows, lock=lock)
 
 
-def _nested(parts, convention, context, count, tail, *, lock, depth):
+def _nested(parts, convention, context, count, tail, *, lock, depth, replace):
     """Proposals for each `{name}` / `{asset_tag}` the context has no value for, keyed by field."""
     nested = {}
     for part in parts:
@@ -135,12 +158,17 @@ def _nested(parts, convention, context, count, tail, *, lock, depth):
         dependency = find_convention(part.name, context.role, context.device_type)
         if dependency is None:
             raise MissingToken(part.name)
-        nested[part.name] = _generate(dependency, context, count, tail, lock=lock, depth=depth + 1)
+        nested[part.name] = _generate(
+            dependency, context, count, tail, lock=lock, depth=depth + 1, replace=replace
+        )
     return nested
 
 
-def _render(parts, context, tail, nested):
-    """Render every non-number part; return (prefix, width or None, suffix)."""
+def _render(parts, context, tail, nested, replace):
+    """Render every non-number part; return (prefix, width or None, suffix).
+
+    Name replacements apply to token values only, never to literals or UNREPLACED_TOKENS.
+    """
     before, after = [], []
     width = None
     for part in parts:
@@ -150,7 +178,10 @@ def _render(parts, context, tail, nested):
         if isinstance(part, Literal):
             text = part.text
         else:
-            text = resolve_token(part.name, context, tail=tail) or nested.get(part.name)
+            text = resolve_token(part.name, context, tail=tail)
+            if text and part.name not in UNREPLACED_TOKENS:
+                text = replace(text)
+            text = text or nested.get(part.name)
             if not text:
                 raise MissingToken(part.name)
         (before if width is None else after).append(text)

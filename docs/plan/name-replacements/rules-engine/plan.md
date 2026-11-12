@@ -5,7 +5,7 @@ FEAT-21, 2026-11-10. Segment `rules-engine` of [`name-replacements`](../overview
 
 ## Status
 
-Approved (2026-11-10). Draft → Approved → Implemented.
+Implemented (2026-11-12; R1 FEAT-24, R2 FEAT-25). Draft → Approved → Implemented.
 
 ## Decision
 

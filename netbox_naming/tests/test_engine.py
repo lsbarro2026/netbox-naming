@@ -20,7 +20,7 @@ from netbox_naming.exceptions import (
     TemplateError,
     TooLong,
 )
-from netbox_naming.models import NamingConvention, NamingCounter
+from netbox_naming.models import NameReplacement, NamingConvention, NamingCounter
 
 NAME = TargetFieldChoices.NAME
 ASSET_TAG = TargetFieldChoices.ASSET_TAG
@@ -382,3 +382,57 @@ class ErrorTest(EngineTestBase):
     def test_count_must_be_positive(self):
         with self.assertRaises(ValueError):
             preview(self.convention(), self.context(), 0)
+
+
+class ReplacementTest(EngineTestBase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.isac = Location.objects.create(name="ISAC II", slug="isaciil1", site=cls.site)
+        NameReplacement.objects.create(replacement="isac-ii", sources=["isaciil1", "isaciig"])
+
+    def isac_context(self, **kwargs):
+        return self.context(location=self.isac, **kwargs)
+
+    def test_token_value_is_replaced(self):
+        convention = self.convention("{location_slug}-sw##")
+        proposals = preview(convention, self.isac_context(), 2)
+        self.assertEqual(self.values(proposals), ["isac-ii-sw01", "isac-ii-sw02"])
+
+    def test_old_names_start_no_new_series(self):
+        NameReplacement.objects.create(replacement="isac-ii", sources=["isacii"])
+        old = Location.objects.create(name="Old", slug="isacii", site=self.site)
+        self.device("isacii-sw03", location=old)
+        convention = self.convention("{location_slug}-sw##")
+        self.assertEqual(
+            self.values(preview(convention, self.context(location=old))), ["isac-ii-sw01"]
+        )
+
+    def test_literals_and_tail_are_not_replaced(self):
+        convention = self.convention("isaciil1-{location_slug}-{tail}")
+        proposals = preview(convention, self.isac_context(), tail="isaciig")
+        self.assertEqual(self.values(proposals), ["isaciil1-isac-ii-isaciig"])
+
+    def test_asset_tag_is_replaced(self):
+        convention = self.convention("{location_slug}##", target_field=ASSET_TAG)
+        self.assertEqual(self.values(preview(convention, self.isac_context())), ["isac-ii01"])
+
+    def test_nested_value_is_replaced_once(self):
+        # The replacement contains its own source, so a second pass would show.
+        NameReplacement.objects.update(replacement="isaciil1-x")
+        self.convention("{location_slug}-##", target_field=ASSET_TAG)
+        convention = self.convention("{asset_tag}-{room}")
+        proposals = preview(convention, self.isac_context())
+        self.assertEqual(self.values(proposals), ["isaciil1-x-01-ISAC II"])
+        self.assertEqual(proposals[0].parts, {"asset_tag": "isaciil1-x-01"})
+
+    def test_allocate_matches_preview(self):
+        convention = self.convention("{location_slug}-sw##")
+        expected = self.values(preview(convention, self.isac_context(), 3))
+        self.assertEqual(self.values(allocate(convention, self.isac_context(), 3)), expected)
+
+    def test_long_replacement_is_too_long(self):
+        NameReplacement.objects.update(replacement="x" * 100)
+        convention = self.convention("{location_slug}-sw##")
+        with self.assertRaises(TooLong):
+            preview(convention, self.isac_context())

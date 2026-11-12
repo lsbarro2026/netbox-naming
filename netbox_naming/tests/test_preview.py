@@ -6,8 +6,8 @@ from users.models import ObjectPermission
 from utilities.testing import TestCase
 
 from netbox_naming.choices import KindChoices, TargetFieldChoices
-from netbox_naming.models import NamingConvention, NamingCounter
-from netbox_naming.preview import SAMPLE_COUNT
+from netbox_naming.models import NameReplacement, NamingConvention, NamingCounter
+from netbox_naming.preview import SAMPLE_COUNT, preview_convention
 from netbox_naming.tests.test_engine import EngineTestBase
 
 ADD = "netbox_naming.add_namingconvention"
@@ -158,6 +158,15 @@ class TemplatePreviewViewTest(EngineTestBase, TestCase):
 
 
 @override_settings(EXEMPT_VIEW_PERMISSIONS=[])
+class ShapeReplacementTest(EngineTestBase):
+    def test_shape_shows_replaced_value(self):
+        NameReplacement.objects.create(replacement="isac-ii", sources=["isaciil1"])
+        location = Location.objects.create(name="ISAC II", slug="isaciil1", site=self.site)
+        convention = self.convention("{location_slug}-{tail}", save=False)
+        result = preview_convention(convention, self.context(location=location))
+        self.assertEqual(result.shape, "isac-ii-‹tail›")
+
+
 class SampleValuesPanelTest(EngineTestBase, TestCase):
     def setUp(self):
         super().setUp()

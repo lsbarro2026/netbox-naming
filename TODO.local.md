@@ -3,7 +3,7 @@
 ## Admin
 
 ## Open
-### FEAT-23 — [BLOCKED: FEAT-27] [BLOCKED: FEAT-25] name-replacements: Acceptance
+### FEAT-23 — [BLOCKED: FEAT-27] name-replacements: Acceptance
 - **What:** Check `name-replacements` end to end against the original request in `docs/plan/name-replacements/overview.md` ("Request"), once every segment has landed. Turn each clause of the request into an observable check (at least: a location slug `isacii-…` yields device names `isac-ii-…` in preview, allocate and the generator; `isaciil1` and `isaciig` both map to `isac-ii`; a rule can be created and edited in the UI and the REST API); run the test suite, then exercise the feature in the running app. Write the results to `docs/plan/name-replacements/acceptance.md`: each check, pass/fail, and the evidence. File every gap as its own bug through `/plan-todo`'s spin-off protocol (`.claude/skills/plan-todo/todo-planning-reference.md`, "Spinning off work"), not fixed inline.
 - **Why:** each segment was verified against its own plan; this checks that together they deliver what was asked.
 - **Request:** "Please add a new feature, name replacements".
@@ -15,16 +15,6 @@
 - **Open questions:** none.
 - **Plan:** full.
 - **Source:** /todo-expanded, 2026-11-10.
-- **Route:** judgment
-### FEAT-25 — rules-engine: apply name replacements when rendering
-- **What:** Implement breakdown entry R2 of `docs/plan/name-replacements/rules-engine/plan.md`: `compile_replacements` in `netbox_naming/templating.py`, `_load_replacements` and threading the replace function through `preview`/`allocate`/`_generate`/`_nested`/`_render` in `netbox_naming/engine.py`, and `_shape` in `netbox_naming/preview.py`, as plan.md § Design describes. plan.md is binding; any departure is recorded under its Deviations section. This is the last item of the segment: set plan.md's Status to Implemented. The plan docs stay in place and are never deleted or archived.
-- **Why:** delivers the request: `isacii`-style slugs (and many-to-one sources like `isaciil1`, `isaciig`) become `isac-ii` in every generated name and asset tag.
-- **Files:** `netbox_naming/templating.py`, `netbox_naming/engine.py`, `netbox_naming/preview.py`, `netbox_naming/tests/test_templating.py`, `netbox_naming/tests/test_engine.py`, `netbox_naming/tests/test_preview.py`, `netbox_naming/tests/test_generator.py`, `docs/plan/name-replacements/rules-engine/plan.md`.
-- **Docs:** docs/plan/name-replacements/rules-engine/plan.md#r2-apply-replacements-when-rendering
-- **Gotchas:** `{tail}`, `{name}` and `{asset_tag}` are never replaced; literals are never replaced; counter, scan, length and uniqueness code stays unchanged. Keep `templating.py` DB-free.
-- **Acceptance:** the templating, engine, preview and generator tests from plan.md § Test strategy pass; the browser check passes; full suite green; plan.md Status reads Implemented.
-- **Out of scope:** management UI and API (`rules-ui`, FEAT-22); renaming existing devices.
-- **Plan:** full.
 - **Route:** judgment
 ### FEAT-27 — rules-ui: NameReplacement management UI
 - **What:** Implement breakdown entry U2 of `docs/plan/name-replacements/rules-ui/plan.md`: `NameReplacementForm` (one source per line, `clean_sources` drops blank lines), filter and import forms, `NameReplacementTable`, the list/detail/edit/delete/bulk import/bulk delete views with `NameReplacementPanel`, `namereplacement.html`, URLs, the "Name Replacements" menu item and `NameReplacementIndex`, exactly as plan.md § Design fixes them, with the view tests and browser check from § Test strategy. plan.md is binding; any departure is recorded under its Deviations section. This is the segment's last item: set plan.md's Status to Implemented. The plan docs stay in place and are never deleted or archived.

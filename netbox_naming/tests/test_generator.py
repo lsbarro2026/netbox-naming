@@ -1,7 +1,7 @@
 import ast
 import inspect
 
-from dcim.models import Device
+from dcim.models import Device, Location
 
 from netbox_naming import generator
 from netbox_naming.choices import CounterScopeChoices, TargetFieldChoices
@@ -14,7 +14,7 @@ from netbox_naming.generator import (
     inventory,
     series_pattern,
 )
-from netbox_naming.models import NamingCounter
+from netbox_naming.models import NameReplacement, NamingCounter
 from netbox_naming.tests.test_engine import EngineTestBase
 
 NAME = TargetFieldChoices.NAME
@@ -242,6 +242,21 @@ class GenerateTest(EngineTestBase):
         self.convention("ap###")
         self.assertEqual(len(generate(role=self.role, count=0).rows), 1)
         self.assertEqual(len(generate(role=self.role, count=99).rows), MAX_COUNT)
+
+
+class ReplacementSeriesTest(EngineTestBase):
+    def test_old_and_new_names_split_into_series(self):
+        NameReplacement.objects.create(replacement="isac-ii", sources=["isacii"])
+        location = Location.objects.create(name="ISAC II", slug="isacii", site=self.site)
+        self.device("isacii-sw03", location=location)
+        self.device("isac-ii-sw01", location=location)
+        convention = self.convention("{location_slug}-sw##")
+        series = {s.label: s for s in inventory(convention, Device.objects.all()).series}
+        self.assertEqual(set(series), {"isacii-sw##", "isac-ii-sw##"})
+        self.assertIsNone(series["isacii-sw##"].next)
+        expected = preview(convention, self.context(location=location))[0]
+        self.assertEqual(series["isac-ii-sw##"].next, expected)
+        self.assertEqual(expected.value, "isac-ii-sw02")
 
 
 class ReadOnlyTest(EngineTestBase):
