@@ -197,6 +197,11 @@ class NameReplacement(PrimaryModel):
     def __str__(self):
         return f"{', '.join(self.sources)} → {self.replacement}"
 
+    @property
+    def sources_display(self):
+        # attrs.ArrayAttr is missing on NetBox 4.6.0; "" renders as the placeholder.
+        return ", ".join(self.sources or [])
+
     def clean(self):
         super().clean()
 

@@ -125,7 +125,7 @@ class NamingConventionBulkDeleteView(generic.BulkDeleteView):
 
 
 class NameReplacementPanel(ObjectAttributesPanel):
-    sources = attrs.ArrayAttr("sources")
+    sources = attrs.TextAttr("sources_display", label="Sources")
     replacement = attrs.TextAttr("replacement")
     description = attrs.TextAttr("description")
 

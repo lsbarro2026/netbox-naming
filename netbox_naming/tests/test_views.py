@@ -190,6 +190,12 @@ class NameReplacementViewTestCase(
         # The form posts `sources` one per line; NetBox's model_to_dict renders the array comma-joined.
         super().assertInstanceEqual(instance, {**data, "sources": data["sources"].replace("\n", ",")}, **kwargs)
 
+    def test_detail_shows_sources_comma_separated(self):
+        self.add_permissions("netbox_naming.view_namereplacement")
+        instance = NameReplacement.objects.get(replacement="rep1")
+        self.assertHttpStatus(self.client.get(instance.get_absolute_url()), 200)
+        self.assertIn("src1a, src1b", self.client.get(instance.get_absolute_url()).content.decode())
+
     def test_form_drops_blank_lines(self):
         form = NameReplacementForm(
             data={"sources": "isaciil1\r\n\r\nisaciig\r\n\n", "replacement": "isac-ii"}
