@@ -29,8 +29,7 @@ class NameReplacementSerializer(PrimaryModelSerializer):
     class Meta:
         model = NameReplacement
         fields = [
-            "id", "url", "display", "sources", "replacement", "description", "owner", "comments",
+            "id", "url", "display_url", "display", "sources", "replacement", "description", "owner", "comments",
             "tags", "custom_fields", "created", "last_updated",
         ]  # fmt: skip
-        # shortcut: no display_url, it reverses the UI detail route, which does not exist until FEAT-U2; add it there
         brief_fields = ("id", "url", "display", "replacement", "description")

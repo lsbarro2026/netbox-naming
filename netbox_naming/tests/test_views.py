@@ -5,8 +5,8 @@ from utilities.testing import ViewTestCases
 from utilities.testing.views import ModelViewTestCase
 
 from netbox_naming.choices import CounterScopeChoices, KindChoices, TargetFieldChoices
-from netbox_naming.forms import NamingConventionForm
-from netbox_naming.models import NamingConvention
+from netbox_naming.forms import NameReplacementForm, NamingConventionForm
+from netbox_naming.models import NameReplacement, NamingConvention
 
 
 class NamingConventionViewTestCase(
@@ -150,6 +150,69 @@ class NamingConventionViewTestCase(
         self.assertNotIn("Edit Selected", content)
 
 
+class NameReplacementViewTestCase(
+    ViewTestCases.GetObjectViewTestCase,
+    ViewTestCases.GetObjectChangelogViewTestCase,
+    ViewTestCases.CreateObjectViewTestCase,
+    ViewTestCases.EditObjectViewTestCase,
+    ViewTestCases.DeleteObjectViewTestCase,
+    ViewTestCases.ListObjectsViewTestCase,
+    ViewTestCases.BulkImportObjectsViewTestCase,
+    ViewTestCases.BulkDeleteObjectsViewTestCase,
+):
+    model = NameReplacement
+
+    def _get_base_url(self):
+        return "plugins:netbox_naming:namereplacement_{}"
+
+    @classmethod
+    def setUpTestData(cls):
+        for i in range(1, 4):
+            NameReplacement.objects.create(sources=[f"src{i}a", f"src{i}b"], replacement=f"rep{i}")
+        cls.form_data = {
+            "sources": "isaciil1\nisaciig",
+            "replacement": "isac-ii",
+            "description": "Two to one",
+            "tags": [],
+        }
+        cls.csv_data = (
+            "sources,replacement",
+            '"imp1a,imp1b",import-1',
+            "imp2a,import-2",
+            '"imp3a,imp3b",import-3',
+        )
+        cls.csv_update_data = (
+            "id,description",
+            *(f"{pk},Updated {pk}" for pk in NameReplacement.objects.values_list("pk", flat=True)),
+        )
+
+    def assertInstanceEqual(self, instance, data, **kwargs):
+        # The form posts `sources` one per line; NetBox's model_to_dict renders the array comma-joined.
+        super().assertInstanceEqual(instance, {**data, "sources": data["sources"].replace("\n", ",")}, **kwargs)
+
+    def test_form_drops_blank_lines(self):
+        form = NameReplacementForm(
+            data={"sources": "isaciil1\r\n\r\nisaciig\r\n\n", "replacement": "isac-ii"}
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().sources, ["isaciil1", "isaciig"])
+
+    def test_form_renders_one_source_per_line(self):
+        instance = NameReplacement.objects.get(replacement="rep1")
+        html = str(NameReplacementForm(instance=instance)["sources"])
+        self.assertIn("src1a\nsrc1b", html)
+
+    def test_form_rejects_all_blank_sources(self):
+        form = NameReplacementForm(data={"sources": "\n\n", "replacement": "x"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("sources", form.errors)
+
+    def test_form_rejects_cross_row_clash(self):
+        form = NameReplacementForm(data={"sources": "SRC1A", "replacement": "x"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("sources", form.errors)
+
+
 class NamingMenuTest(ModelViewTestCase):
     """Menu item visibility, driven by the `view_namingconvention` permission."""
 
@@ -169,3 +232,11 @@ class NamingMenuTest(ModelViewTestCase):
         html = self._menu_html()
         self.assertIn("Naming Conventions", html)
         self.assertIn(reverse("plugins:netbox_naming:namingconvention_list"), html)
+
+    @override_settings(EXEMPT_VIEW_PERMISSIONS=[])
+    def test_replacements_menu_follows_its_own_permission(self):
+        self.assertNotIn("Name Replacements", self._menu_html())
+        self.add_permissions("netbox_naming.view_namereplacement")
+        html = self._menu_html()
+        self.assertIn("Name Replacements", html)
+        self.assertIn(reverse("plugins:netbox_naming:namereplacement_list"), html)

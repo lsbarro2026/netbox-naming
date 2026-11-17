@@ -13,5 +13,10 @@ urlpatterns = [
         "namingconvention/<int:pk>/",
         include(get_model_urls("netbox_naming", "namingconvention")),
     ),
+    path("namereplacement/", include(get_model_urls("netbox_naming", "namereplacement", detail=False))),
+    path(
+        "namereplacement/<int:pk>/",
+        include(get_model_urls("netbox_naming", "namereplacement")),
+    ),
     path("preview/", views.TemplatePreviewView.as_view(), name="namingconvention_preview"),
 ]

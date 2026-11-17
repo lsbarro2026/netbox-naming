@@ -14,6 +14,20 @@ conventions_item = PluginMenuItem(
     ),
 )
 
+replacements_item = PluginMenuItem(
+    link="plugins:netbox_naming:namereplacement_list",
+    link_text="Name Replacements",
+    permissions=["netbox_naming.view_namereplacement"],
+    buttons=(
+        PluginMenuButton(
+            link="plugins:netbox_naming:namereplacement_add",
+            title="Add",
+            icon_class="mdi mdi-plus-thick",
+            permissions=["netbox_naming.add_namereplacement"],
+        ),
+    ),
+)
+
 generate_item = PluginMenuItem(
     link="plugins:netbox_naming:generate",
     link_text="Generate names",
@@ -28,6 +42,6 @@ inventory_item = PluginMenuItem(
 
 menu = PluginMenu(
     label="Naming",
-    groups=(("Conventions", (conventions_item,)), ("Generator", (generate_item, inventory_item))),
+    groups=(("Conventions", (conventions_item, replacements_item)), ("Generator", (generate_item, inventory_item))),
     icon_class="mdi mdi-label-outline",
 )

@@ -7,7 +7,7 @@ as R1–R12).
 
 ## Status
 
-Approved (2026-11-10). Draft → Approved → Implemented.
+Implemented (FEAT-27, 2026-11-17). Draft → Approved → Implemented.
 
 ## Current state
 
@@ -175,5 +175,13 @@ Filed as a chain U1 → U2. U1 waits on this Plan item and on rules-engine R1 (m
   UI detail route `plugins:netbox_naming:namereplacement`, which U2 registers, so with U1 alone every
   serialization raised `ImproperlyConfigured`. U2 must add `"display_url"` back to the serializer's
   `fields` (after `"url"`) once its detail route exists.
+- **U2 (FEAT-27): `NameReplacementForm.sources` uses `forms.Textarea`, not `ArrayWidget`.**
+  `SimpleArrayField.prepare_value` already joins the list with the delimiter, so `ArrayWidget` joined
+  the resulting string again and rendered one character per line. The item field is
+  `CharField(required=False)` so blank lines reach `clean_sources` instead of failing per-item
+  validation; an all-blank list is still rejected by the model field's blank check.
+- **U2: restored `display_url` in `NameReplacementSerializer.fields`**, as the U1 deviation above
+  required, and recorded `namereplacement:list_objects_with_permission` (17) in
+  `tests/query_counts.json`.
 - **U1: query-count baseline.** NetBox's API list test needs a `namereplacement:api_list_objects`
   entry, so U1 also records it in `tests/query_counts.json`.

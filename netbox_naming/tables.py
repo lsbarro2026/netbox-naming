@@ -1,9 +1,9 @@
 import django_tables2 as tables
 from netbox.tables import PrimaryModelTable, columns
 
-from .models import NamingConvention
+from .models import NameReplacement, NamingConvention
 
-__all__ = ("NamingConventionTable",)
+__all__ = ("NameReplacementTable", "NamingConventionTable")
 
 
 class NamingConventionTable(PrimaryModelTable):
@@ -37,3 +37,25 @@ class NamingConventionTable(PrimaryModelTable):
             "last_updated",
         )
         default_columns = ("pk", "name", "kind", "target_field", "template", "role", "device_type")
+
+
+class NameReplacementTable(PrimaryModelTable):
+    replacement = tables.Column(linkify=True)
+    sources = columns.ArrayColumn()
+    tags = columns.TagColumn(url_name="plugins:netbox_naming:namereplacement_list")
+
+    class Meta(PrimaryModelTable.Meta):
+        model = NameReplacement
+        fields = (
+            "pk",
+            "id",
+            "replacement",
+            "sources",
+            "description",
+            "owner",
+            "comments",
+            "tags",
+            "created",
+            "last_updated",
+        )
+        default_columns = ("pk", "replacement", "sources", "description")
