@@ -5,7 +5,7 @@ class NetBoxNamingConfig(PluginConfig):
     name = "netbox_naming"
     verbose_name = "Naming Conventions"
     description = "Generate and validate device names from naming conventions."
-    version = "0.3.0"
+    version = "0.3.1"
     author = "lsbarro"
     base_url = "naming"
     min_version = "4.6.0"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netbox-naming"
-version = "0.3.0"
+version = "0.3.1"
 description = "Generate and validate device names from naming conventions in NetBox."
 requires-python = ">=3.12"
 dependencies = []
