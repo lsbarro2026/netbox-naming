@@ -1,5 +1,6 @@
 from dcim.models import DeviceRole, DeviceType, Location
 from django import forms
+from django.contrib.postgres.forms import SimpleArrayField
 from django.core.exceptions import ValidationError
 from netbox.forms import PrimaryModelFilterSetForm, PrimaryModelForm, PrimaryModelImportForm
 from utilities.forms.fields import (
@@ -14,12 +15,15 @@ from utilities.forms.rendering import FieldSet
 from .choices import CounterScopeChoices, KindChoices, TargetFieldChoices
 from .exceptions import TemplateError
 from .generator import MAX_COUNT
-from .models import NamingConvention
+from .models import NameReplacement, NamingConvention
 from .templating import MAX_NUMBER_WIDTH, NumberRun, parse_template
 from .widgets import TemplateInput
 
 __all__ = (
     "GenerateForm",
+    "NameReplacementFilterForm",
+    "NameReplacementForm",
+    "NameReplacementImportForm",
     "NamingConventionFilterForm",
     "NamingConventionForm",
     "NamingConventionImportForm",
@@ -172,6 +176,42 @@ class NamingConventionImportForm(PrimaryModelImportForm):
             "comments",
             "tags",
         )
+
+
+class NameReplacementForm(PrimaryModelForm):
+    sources = SimpleArrayField(
+        # Blank items pass here and are dropped by clean_sources; an all-blank list fails the model's blank check.
+        forms.CharField(required=False),
+        delimiter="\n",
+        # Not ArrayWidget: SimpleArrayField already joins the list for display, and ArrayWidget would join it again.
+        widget=forms.Textarea,
+        help_text="One per line; each is replaced wherever it appears in a token value.",
+    )
+
+    fieldsets = (FieldSet("sources", "replacement", "description", "owner", "tags", name="Replacement"),)
+
+    def clean_sources(self):
+        # Blank lines (a trailing newline, the \r of \r\n) are not sources.
+        return [s for s in (line.strip() for line in self.cleaned_data["sources"]) if s]
+
+    class Meta:
+        model = NameReplacement
+        fields = ("sources", "replacement", "description", "owner", "comments", "tags")
+
+
+class NameReplacementFilterForm(PrimaryModelFilterSetForm):
+    model = NameReplacement
+    fieldsets = (
+        FieldSet("q", "filter_id", "tag"),
+        FieldSet("owner_group_id", "owner_id", name="Ownership"),
+    )
+    tag = TagFilterField(model)
+
+
+class NameReplacementImportForm(PrimaryModelImportForm):
+    class Meta:
+        model = NameReplacement
+        fields = ("sources", "replacement", "description", "owner", "comments", "tags")
 
 
 class GenerateForm(forms.Form):

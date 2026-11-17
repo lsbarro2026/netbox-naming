@@ -14,12 +14,19 @@ from utilities.views import ViewTab, register_model_view
 from . import filtersets, forms, generator, tables
 from .choices import CounterScopeChoices
 from .engine import NamingContext
-from .models import NamingConvention
+from .models import NameReplacement, NamingConvention
 from .preview import preview_convention
 
 __all__ = (
     "GenerateNamesView",
     "NameInventoryListView",
+    "NameReplacementBulkDeleteView",
+    "NameReplacementBulkImportView",
+    "NameReplacementDeleteView",
+    "NameReplacementEditView",
+    "NameReplacementListView",
+    "NameReplacementPanel",
+    "NameReplacementView",
     "NamingConventionBulkDeleteView",
     "NamingConventionBulkImportView",
     "NamingConventionDeleteView",
@@ -115,6 +122,56 @@ class NamingConventionBulkDeleteView(generic.BulkDeleteView):
     queryset = NamingConvention.objects.select_related("role", "device_type")
     filterset = filtersets.NamingConventionFilterSet
     table = tables.NamingConventionTable
+
+
+class NameReplacementPanel(ObjectAttributesPanel):
+    sources = attrs.ArrayAttr("sources")
+    replacement = attrs.TextAttr("replacement")
+    description = attrs.TextAttr("description")
+
+
+@register_model_view(NameReplacement, "list", path="", detail=False)
+class NameReplacementListView(generic.ObjectListView):
+    queryset = NameReplacement.objects.all()
+    filterset = filtersets.NameReplacementFilterSet
+    filterset_form = forms.NameReplacementFilterForm
+    table = tables.NameReplacementTable
+    actions = (AddObject, BulkImport, BulkExport, BulkDelete)
+
+
+@register_model_view(NameReplacement)
+class NameReplacementView(generic.ObjectView):
+    queryset = NameReplacement.objects.all()
+    layout = layout.SimpleLayout(
+        left_panels=[NameReplacementPanel()],
+        right_panels=[TagsPanel()],
+        bottom_panels=[CommentsPanel()],
+    )
+
+
+@register_model_view(NameReplacement, "add", detail=False)
+@register_model_view(NameReplacement, "edit")
+class NameReplacementEditView(generic.ObjectEditView):
+    queryset = NameReplacement.objects.all()
+    form = forms.NameReplacementForm
+
+
+@register_model_view(NameReplacement, "delete")
+class NameReplacementDeleteView(generic.ObjectDeleteView):
+    queryset = NameReplacement.objects.all()
+
+
+@register_model_view(NameReplacement, "bulk_import", path="import", detail=False)
+class NameReplacementBulkImportView(generic.BulkImportView):
+    queryset = NameReplacement.objects.all()
+    model_form = forms.NameReplacementImportForm
+
+
+@register_model_view(NameReplacement, "bulk_delete", path="delete", detail=False)
+class NameReplacementBulkDeleteView(generic.BulkDeleteView):
+    queryset = NameReplacement.objects.all()
+    filterset = filtersets.NameReplacementFilterSet
+    table = tables.NameReplacementTable
 
 
 class GenerateNamesView(PermissionRequiredMixin, View):
