@@ -1,18 +1,25 @@
 from core.models import ObjectType
-from dcim.models import Device, DeviceRole, Location
+from dcim.models import Device, DeviceRole, Location, Manufacturer, Site
 from django.test import override_settings
 from django.urls import reverse
 from users.models import ObjectPermission
 from utilities.testing import TestCase
 
 from netbox_naming.choices import TargetFieldChoices
+from netbox_naming.forms import GenerateForm
 from netbox_naming.models import NamingCounter
 from netbox_naming.tests.test_engine import EngineTestBase
 
 CONVENTION = "netbox_naming.view_namingconvention"
 DEVICE = "dcim.view_device"
-# What the user needs to see in the form's role, device type and location pickers.
-PICKERS = ("dcim.view_devicerole", "dcim.view_devicetype", "dcim.view_location")
+# What the user needs to see in the form's pickers.
+PICKERS = (
+    "dcim.view_devicerole",
+    "dcim.view_manufacturer",
+    "dcim.view_devicetype",
+    "dcim.view_site",
+    "dcim.view_location",
+)
 
 
 @override_settings(EXEMPT_VIEW_PERMISSIONS=[])
@@ -94,6 +101,44 @@ class GenerateNamesViewTest(EngineTestBase, TestCase):
         response = self.get(role=self.role.pk, location=self.room.pk, count=5)
         self.assertIn("location", response.context["form"].errors)
         self.assertIsNone(response.context["generation"])
+
+    def test_hidden_manufacturer_and_site_are_treated_as_absent(self):
+        self.add_permissions(CONVENTION, DEVICE, "dcim.view_devicerole")
+        self.restrict(Manufacturer, slug="nobody")
+        self.restrict(Site, slug=self.other_site.slug)
+        response = self.get(
+            role=self.role.pk, manufacturer=self.ap_type.manufacturer.pk, site=self.site.pk, count=5
+        )
+        errors = response.context["form"].errors
+        self.assertIn("manufacturer", errors)
+        self.assertIn("site", errors)
+        self.assertIsNone(response.context["generation"])
+
+    def test_location_must_be_in_the_chosen_site(self):
+        self.add_permissions(CONVENTION, DEVICE, *PICKERS)
+        response = self.get(
+            role=self.role.pk, site=self.other_site.pk, location=self.room.pk, count=5
+        )
+        self.assertIn("location", response.context["form"].errors)
+        self.assertIsNone(response.context["generation"])
+
+    def test_site_alone_and_manufacturer_generate(self):
+        self.convention("{site_slug}-##", role=self.other_role)
+        self.add_permissions(CONVENTION, DEVICE, *PICKERS)
+        response = self.get(
+            role=self.other_role.pk,
+            manufacturer=self.ap_type.manufacturer.pk,
+            site=self.site.pk,
+            count=2,
+        )
+        self.assertEqual(response.status_code, 200)
+        rows = response.context["generation"].rows
+        self.assertEqual([r.name.value for r in rows], ["lon-01", "lon-02"])
+
+    def test_pickers_narrow_device_type_and_location(self):
+        fields = GenerateForm().fields
+        self.assertEqual(fields["device_type"].query_params, {"manufacturer_id": "$manufacturer"})
+        self.assertEqual(fields["location"].query_params, {"site_id": "$site"})
 
     def test_post_is_not_allowed(self):
         self.add_permissions(CONVENTION, DEVICE)

@@ -1,4 +1,4 @@
-from dcim.models import DeviceRole, DeviceType, Location
+from dcim.models import DeviceRole, DeviceType, Location, Manufacturer, Site
 from django import forms
 from django.contrib.postgres.forms import SimpleArrayField
 from django.core.exceptions import ValidationError
@@ -216,22 +216,40 @@ class NameReplacementImportForm(PrimaryModelImportForm):
 
 class GenerateForm(forms.Form):
     role = DynamicModelChoiceField(queryset=DeviceRole.objects.all(), required=False)
-    device_type = DynamicModelChoiceField(queryset=DeviceType.objects.all(), required=False)
+    manufacturer = DynamicModelChoiceField(
+        queryset=Manufacturer.objects.all(),
+        required=False,
+        help_text="Narrows the Device type list.",
+    )
+    device_type = DynamicModelChoiceField(
+        queryset=DeviceType.objects.all(),
+        required=False,
+        query_params={"manufacturer_id": "$manufacturer"},
+    )
+    site = DynamicModelChoiceField(
+        queryset=Site.objects.all(),
+        required=False,
+        help_text="Gives the Site tokens a value, and narrows the Location list.",
+    )
     location = DynamicModelChoiceField(
         queryset=Location.objects.all(),
         required=False,
+        query_params={"site_id": "$site"},
         help_text="Gives the Site and Location tokens a value.",
     )
     tail = forms.CharField(required=False, help_text="For custom-tail conventions.")
     count = forms.IntegerField(min_value=1, max_value=MAX_COUNT, initial=5)
 
     fieldsets = (
-        FieldSet("role", "device_type", "location", name="Applies to"),
+        FieldSet("role", "manufacturer", "device_type", "site", "location", name="Applies to"),
         FieldSet("tail", "count", name="Options"),
     )
 
     def clean(self):
         cleaned = super().clean()
+        site, location = cleaned.get("site"), cleaned.get("location")
+        if site and location and location.site_id != site.pk:
+            self.add_error("location", "This Location is not in the chosen Site.")
         if not cleaned.get("role") and not cleaned.get("device_type"):
             raise ValidationError("Pick a role or a device type.")
         return cleaned
