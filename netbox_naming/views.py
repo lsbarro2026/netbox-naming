@@ -1,4 +1,4 @@
-from dcim.models import Device, DeviceRole, DeviceType, Location
+from dcim.models import Device, DeviceRole, DeviceType, Location, Manufacturer, Site
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
@@ -186,13 +186,17 @@ class GenerateNamesView(PermissionRequiredMixin, View):
         # Ids the user can't see fail field validation, so they count as absent.
         for field, model in (
             ("role", DeviceRole),
+            ("manufacturer", Manufacturer),
             ("device_type", DeviceType),
+            ("site", Site),
             ("location", Location),
         ):
             form.fields[field].queryset = model.objects.restrict(request.user, "view")
         generation = None
         if form.is_valid():
-            generation = generator.generate(**form.cleaned_data)
+            # Manufacturer only narrows the Device type picker; generate() doesn't take it.
+            fields = {k: v for k, v in form.cleaned_data.items() if k != "manufacturer"}
+            generation = generator.generate(**fields)
         return render(request, self.template_name, {"form": form, "generation": generation})
 
 

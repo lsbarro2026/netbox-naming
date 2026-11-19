@@ -182,6 +182,23 @@ class GenerateTest(EngineTestBase):
         self.assertEqual(self.column(generation, "name"), ["lon-ap01", "lon-ap02"])
         self.assertEqual(self.column(generation, "asset_tag"), ["ap01", "ap02"])
 
+    def test_site_without_location_fills_site_tokens(self):
+        self.convention("{site_slug}-{site}-##")
+        generation = generate(role=self.role, site=self.other_site, count=2)
+        self.assertEqual(self.column(generation, "name"), ["par-Paris-01", "par-Paris-02"])
+
+    def test_site_scoped_counter_needs_only_a_site(self):
+        self.convention("ap##", counter_scope=CounterScopeChoices.SITE)
+        self.convention("tag##", target_field=ASSET_TAG)
+        generation = generate(role=self.role, site=self.site, count=2)
+        self.assertEqual(generation.messages, [])
+        self.assertEqual(self.column(generation, "name"), ["ap01", "ap02"])
+
+    def test_location_decides_the_site(self):
+        self.convention("{site_slug}-##")
+        generation = generate(role=self.role, site=self.other_site, location=self.room, count=1)
+        self.assertEqual(self.column(generation, "name"), ["lon-01"])
+
     def test_role_or_device_type_is_required(self):
         generation = generate()
         self.assertEqual(generation.rows, [])

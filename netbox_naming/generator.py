@@ -218,7 +218,9 @@ def _next_free(convention, pattern, names, key, representative, tail):
     return proposal
 
 
-def generate(*, role=None, device_type=None, location=None, count=5, tail=None) -> Generation:
+def generate(
+    *, role=None, device_type=None, site=None, location=None, count=5, tail=None
+) -> Generation:
     """Preview the next `count` names and asset tags for a role and/or device type, paired by row."""
     if role is None and device_type is None:
         return Generation(None, None, [], ["Pick a role or a device type."])
@@ -226,7 +228,7 @@ def generate(*, role=None, device_type=None, location=None, count=5, tail=None) 
     context = NamingContext(
         role=role,
         device_type=device_type,
-        site=location.site if location is not None else None,
+        site=location.site if location is not None else site,
         location=location,
     )
     messages = []
