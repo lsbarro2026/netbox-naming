@@ -20,7 +20,7 @@ it so that you can have two-to-one swaps, e.g. 'isaciil1' and 'isaciig' go to 'i
 | `rules-ui` | Managing replacements: form (many sources → one replacement), table, views, URLs, navigation, REST API, filterset, search | `netbox_naming/forms.py`, `netbox_naming/tables.py`, `netbox_naming/views.py`, `netbox_naming/urls.py`, `netbox_naming/navigation.py`, `netbox_naming/api/`, `netbox_naming/filtersets.py`, `netbox_naming/search.py`, `netbox_naming/templates/netbox_naming/` | FEAT-22 | no: follows the `NamingConvention` CRUD/API pattern (`netbox_naming/views.py`, `netbox_naming/api/views.py`) |
 
 Acceptance: FEAT-23, gated on every segment's Plan item, then on each segment's last
-implementation item.
+implementation item. Results: [`acceptance.md`](acceptance.md).
 
 ## Contracts
 
