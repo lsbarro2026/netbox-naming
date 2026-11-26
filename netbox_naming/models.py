@@ -15,6 +15,18 @@ from .templating import TAIL, NumberRun, Token, cf_token_names, parse_template
 __all__ = ("NameReplacement", "NamingConvention", "NamingCounter")
 
 
+def _owner_fk():
+    """NetBox 4.7's `OwnerMixin.owner`, declared here so 4.6 (no `related_name="+"`) has the same
+    migration state; `test_migrations` keeps `makemigrations --check` clean on both."""
+    return models.ForeignKey(
+        to="users.Owner",
+        on_delete=models.PROTECT,
+        related_name="+",
+        blank=True,
+        null=True,
+    )
+
+
 def _referenced_fields(parts):
     """Target fields (`name`, `asset_tag`) that a parsed template references."""
     return {p.name for p in parts if isinstance(p, Token) and p.name in TargetFieldChoices.values()}
@@ -63,6 +75,7 @@ class NamingConvention(PrimaryModel):
         null=True,
         help_text="Only meaningful for custom-tail conventions",
     )
+    owner = _owner_fk()
 
     class Meta:
         ordering = ("name",)
@@ -190,6 +203,7 @@ class NamingConvention(PrimaryModel):
 class NameReplacement(PrimaryModel):
     replacement = models.CharField(max_length=100)
     sources = ArrayField(base_field=models.CharField(max_length=100))
+    owner = _owner_fk()
 
     class Meta:
         ordering = ("replacement", "pk")
