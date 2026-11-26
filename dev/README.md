@@ -35,7 +35,8 @@ Both stacks publish port 8000, so run one at a time.
 
 Generate migrations on the default 4.7 stack, then check the new file's `dependencies` name only
 NetBox migrations that exist in 4.6.0 (normally it depends only on this plugin's previous migration).
-On 4.6, `makemigrations` reports an `AlterField` on `owner`: 4.7 added `related_name="+"` to
-NetBox's owner FK, a state-only difference with no schema change. Don't commit that migration.
+`makemigrations netbox_naming --check` must be clean on both stacks; `tests/test_migrations.py`
+enforces it. The models declare `owner` themselves because 4.7 added `related_name="+"` to
+NetBox's inherited owner FK, which would otherwise make 4.6 report an `AlterField`.
 
 The credentials in `docker-compose.yml` are throwaway dev values.
