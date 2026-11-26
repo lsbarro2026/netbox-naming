@@ -1,7 +1,11 @@
+import json
+
 from dcim.models import Device, DeviceRole, DeviceType, Location, Manufacturer, Site
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
-from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.generic import View
 from extras.ui.panels import TagsPanel
 from netbox.object_actions import AddObject, BulkDelete, BulkExport, BulkImport
@@ -11,13 +15,15 @@ from netbox.views import generic
 from utilities.paginator import EnhancedPaginator, get_paginate_count
 from utilities.views import ViewTab, register_model_view
 
-from . import filtersets, forms, generator, tables
+from . import backup, filtersets, forms, generator, tables
 from .choices import CounterScopeChoices
 from .engine import NamingContext
 from .models import NameReplacement, NamingConvention
 from .preview import preview_convention
 
 __all__ = (
+    "BackupExportView",
+    "BackupView",
     "GenerateNamesView",
     "NameInventoryListView",
     "NameReplacementBulkDeleteView",
@@ -198,6 +204,57 @@ class GenerateNamesView(PermissionRequiredMixin, View):
             fields = {k: v for k, v in form.cleaned_data.items() if k != "manufacturer"}
             generation = generator.generate(**fields)
         return render(request, self.template_name, {"form": form, "generation": generation})
+
+
+VIEW_PERMISSIONS = ("netbox_naming.view_namingconvention", "netbox_naming.view_namereplacement")
+# The counters have no permissions of their own; changing conventions covers them.
+RESTORE_PERMISSIONS = (
+    "netbox_naming.add_namingconvention",
+    "netbox_naming.change_namingconvention",
+    "netbox_naming.add_namereplacement",
+    "netbox_naming.change_namereplacement",
+)
+
+
+class BackupView(PermissionRequiredMixin, View):
+    """The backup page (GET) and restore (POST). The work is in backup.py."""
+
+    http_method_names = ["get", "post", "head", "options"]
+    template_name = "netbox_naming/backup.html"
+
+    def get_permission_required(self):
+        return RESTORE_PERMISSIONS if self.request.method == "POST" else VIEW_PERMISSIONS
+
+    def get(self, request):
+        return render(request, self.template_name, {"form": forms.BackupRestoreForm()})
+
+    def post(self, request):
+        form = forms.BackupRestoreForm(request.POST, request.FILES)
+        errors = []
+        if form.is_valid():
+            try:
+                result = backup.restore(form.cleaned_data["file"], request.user)
+            except backup.RestoreError as exc:
+                errors = exc.errors
+            else:
+                messages.success(request, f"Restored. {result.summary}.")
+                for warning in result.warnings:
+                    messages.warning(request, warning)
+                return redirect("plugins:netbox_naming:backup")
+        return render(request, self.template_name, {"form": form, "errors": errors})
+
+
+class BackupExportView(PermissionRequiredMixin, View):
+    http_method_names = ["get", "head", "options"]
+    permission_required = VIEW_PERMISSIONS
+
+    def get(self, request):
+        response = HttpResponse(
+            json.dumps(backup.export(request.user), indent=2), content_type="application/json"
+        )
+        filename = f"netbox-naming-backup-{timezone.localdate():%Y%m%d}.json"
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
 
 
 def _page(request, items):
