@@ -40,8 +40,18 @@ inventory_item = PluginMenuItem(
     permissions=["netbox_naming.view_namingconvention", "dcim.view_device"],
 )
 
+backup_item = PluginMenuItem(
+    link="plugins:netbox_naming:backup",
+    link_text="Backup / restore",
+    permissions=["netbox_naming.view_namingconvention", "netbox_naming.view_namereplacement"],
+)
+
 menu = PluginMenu(
     label="Naming",
-    groups=(("Conventions", (conventions_item, replacements_item)), ("Generator", (generate_item, inventory_item))),
+    groups=(
+        ("Conventions", (conventions_item, replacements_item)),
+        ("Generator", (generate_item, inventory_item)),
+        ("Data", (backup_item,)),
+    ),
     icon_class="mdi mdi-label-outline",
 )

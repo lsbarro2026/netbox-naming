@@ -1,3 +1,5 @@
+import json
+
 from dcim.models import DeviceRole, DeviceType, Location, Manufacturer, Site
 from django import forms
 from django.contrib.postgres.forms import SimpleArrayField
@@ -20,6 +22,7 @@ from .templating import MAX_NUMBER_WIDTH, NumberRun, parse_template
 from .widgets import TemplateInput
 
 __all__ = (
+    "BackupRestoreForm",
     "GenerateForm",
     "NameReplacementFilterForm",
     "NameReplacementForm",
@@ -212,6 +215,22 @@ class NameReplacementImportForm(PrimaryModelImportForm):
     class Meta:
         model = NameReplacement
         fields = ("sources", "replacement", "description", "owner", "comments", "tags")
+
+
+MAX_BACKUP_SIZE = 5 * 1024 * 1024
+
+
+class BackupRestoreForm(forms.Form):
+    file = forms.FileField(label="Backup file", help_text="A JSON file from Export.")
+
+    def clean_file(self):
+        upload = self.cleaned_data["file"]
+        if upload.size > MAX_BACKUP_SIZE:
+            raise ValidationError(f"The file is larger than {MAX_BACKUP_SIZE // (1024 * 1024)} MB.")
+        try:
+            return json.loads(upload.read())
+        except (ValueError, RecursionError) as exc:  # bad JSON or UTF-8, or nested too deep
+            raise ValidationError(f"The file is not valid JSON: {exc}") from exc
 
 
 class GenerateForm(forms.Form):
